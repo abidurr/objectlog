@@ -37,6 +37,7 @@ model Object {
   fields     Field[]
   records    Record[]
   changeLogs ChangeLog[]
+  views      View[]
 
   @@map("objects")
 }
@@ -95,6 +96,28 @@ model Field {
   object    Object    @relation(fields: [objectId], references: [id])
   canEdit   Boolean   @default(true)
   visible   Boolean   @default(true)
+  views     View[]
 
   @@map("fields")
+}
+
+enum ViewType {
+  KANBAN
+  CHART
+  GRAPH
+  TABLE
+  CALENDAR
+}
+
+model View {
+  id       String   @id @default(auto()) @map("_id") @db.ObjectId
+  name     String?
+  viewType ViewType
+  objectId String   @db.ObjectId
+  object   Object   @relation(fields: [objectId], references: [id])
+  field    Field?   @relation(fields: [fieldId], references: [id])
+  fieldId  String?  @db.ObjectId
+  config   Json?
+
+  @@map("views")
 }
