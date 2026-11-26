@@ -15,6 +15,7 @@ const navItems = [
   { href: "/objects", label: "Objects" },
   { href: "/fields", label: "Fields" },
   { href: "/records", label: "Records" },
+  { href: "/views", label: "Views" },
   { href: "/documentation", label: "Documentation" },
   { href: "/about", label: "About" },
   { href: "/profile", label: "Profile" },
