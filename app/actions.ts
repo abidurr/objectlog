@@ -4,7 +4,21 @@ import prisma from "@/lib/prisma";
 import { auth0 } from "@/lib/auth0";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
+import type { ViewType as PrismaViewType } from "@prisma/client";
 import { stringifyCsv } from "@/lib/csv";
+
+const VIEW_TYPES = ["KANBAN", "CHART", "GRAPH", "TABLE", "CALENDAR"] as const;
+const OBJECT_ID_PATTERN = /^[\da-f]{24}$/i;
+
+export type ViewType = PrismaViewType;
+
+export type ViewMutationInput = {
+  objectId: string;
+  name: string;
+  viewType: ViewType;
+  fieldIds: string[];
+  fieldId: string;
+};
 
 // READ actions
 export async function getUsers() {
@@ -221,6 +235,7 @@ export async function updateObject({
   revalidatePath("/objects");
   revalidatePath(`/objects/${objectId}`);
   revalidatePath("/fields");
+  revalidatePath("/views");
   return object;
 }
 
@@ -313,6 +328,38 @@ export async function updateObjectFields({
     .map((field) => field.id);
 
   if (removedIds.length > 0) {
+    const removedIdSet = new Set(removedIds);
+    const views = await prisma.view.findMany({
+      where: { objectId },
+      select: { id: true, fieldId: true, config: true },
+    });
+
+    for (const view of views) {
+      if (view.fieldId && removedIdSet.has(view.fieldId)) {
+        await prisma.view.delete({ where: { id: view.id } });
+        continue;
+      }
+
+      const config = view.config;
+      if (config && typeof config === "object" && !Array.isArray(config)) {
+        const configuredFieldIds = config.fieldIds;
+        if (Array.isArray(configuredFieldIds)) {
+          const retainedFieldIds = configuredFieldIds.filter(
+            (fieldId): fieldId is string =>
+              typeof fieldId === "string" && !removedIdSet.has(fieldId),
+          );
+          if (retainedFieldIds.length !== configuredFieldIds.length) {
+            await prisma.view.update({
+              where: { id: view.id },
+              data: {
+                config: { ...config, fieldIds: retainedFieldIds },
+              },
+            });
+          }
+        }
+      }
+    }
+
     await prisma.field.deleteMany({
       where: { objectId, id: { in: removedIds } },
     });
@@ -992,6 +1039,215 @@ export async function getRecordChangeLogs(recordId: string) {
   };
 }
 
+export async function getObjectsWithViews() {
+  const user = await getOrCreateAuthenticatedUser();
+  if (!user) {
+    return [];
+  }
+
+  return prisma.object.findMany({
+    where: { userId: user.id },
+    orderBy: { name: "asc" },
+    include: {
+      fields: { orderBy: { name: "asc" } },
+      views: {
+        orderBy: { name: "asc" },
+        include: { field: true },
+      },
+    },
+  });
+}
+
+async function getViewMutationData(userId: string, input: ViewMutationInput) {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    typeof input.name !== "string" ||
+    !input.name.trim() ||
+    typeof input.objectId !== "string" ||
+    !OBJECT_ID_PATTERN.test(input.objectId) ||
+    !VIEW_TYPES.includes(input.viewType)
+  ) {
+    throw new Error("Invalid view details");
+  }
+
+  const object = await prisma.object.findFirst({
+    where: { id: input.objectId, userId },
+    select: { id: true },
+  });
+  if (!object) {
+    throw new Error("Object not found");
+  }
+
+  let fieldId: string | null = null;
+  let config: Prisma.InputJsonValue;
+
+  if (input.viewType === "TABLE" || input.viewType === "KANBAN") {
+    if (
+      !Array.isArray(input.fieldIds) ||
+      input.fieldIds.some(
+        (id) => typeof id !== "string" || !OBJECT_ID_PATTERN.test(id),
+      ) ||
+      new Set(input.fieldIds).size !== input.fieldIds.length ||
+      input.fieldId
+    ) {
+      throw new Error("Invalid view fields");
+    }
+
+    const fields = await prisma.field.findMany({
+      where: { objectId: object.id, id: { in: input.fieldIds } },
+      select: { id: true },
+    });
+    if (fields.length !== input.fieldIds.length) {
+      throw new Error("One or more selected fields do not belong to this object");
+    }
+    config = { fieldIds: input.fieldIds };
+  } else {
+    if (
+      !Array.isArray(input.fieldIds) ||
+      input.fieldIds.length > 0 ||
+      typeof input.fieldId !== "string" ||
+      !OBJECT_ID_PATTERN.test(input.fieldId)
+    ) {
+      throw new Error("Select a field for this view");
+    }
+
+    const field = await prisma.field.findFirst({
+      where: { id: input.fieldId, objectId: object.id },
+      select: { id: true, fieldType: true },
+    });
+    const isNumericField =
+      field?.fieldType === "ROUNDNUMBER" ||
+      field?.fieldType === "DECIMALNUMBER";
+    const isDateField =
+      field?.fieldType === "DATE" || field?.fieldType === "DATETIME";
+    const isValidField =
+      input.viewType === "CALENDAR" ? isDateField : isNumericField;
+
+    if (!field || !isValidField) {
+      throw new Error(
+        input.viewType === "CALENDAR"
+          ? "Calendar views require a date or datetime field"
+          : "Chart and graph views require a round or decimal number field",
+      );
+    }
+
+    fieldId = field.id;
+    config = { fieldId: field.id };
+  }
+
+  return {
+    name: input.name.trim(),
+    objectId: object.id,
+    viewType: input.viewType,
+    fieldId,
+    config,
+  };
+}
+
+export async function createView(input: ViewMutationInput) {
+  const user = await getOrCreateAuthenticatedUser();
+  if (!user) {
+    throw new Error("Unauthorized");
+  }
+
+  const data = await getViewMutationData(user.id, input);
+  const view = await prisma.view.create({ data });
+  revalidatePath("/views");
+  return view;
+}
+
+export async function updateView(input: ViewMutationInput & { viewId: string }) {
+  const user = await getOrCreateAuthenticatedUser();
+  if (!user) {
+    throw new Error("Unauthorized");
+  }
+  if (!input || typeof input !== "object") {
+    throw new Error("Invalid view details");
+  }
+  const { viewId, ...viewInput } = input;
+  if (typeof viewId !== "string" || !OBJECT_ID_PATTERN.test(viewId)) {
+    throw new Error("Invalid view ID");
+  }
+
+  const existingView = await prisma.view.findUnique({
+    where: { id: viewId },
+    select: { id: true, objectId: true },
+  });
+  if (!existingView) {
+    throw new Error("View not found");
+  }
+
+  const ownedObject = await prisma.object.findFirst({
+    where: { id: existingView.objectId, userId: user.id },
+    select: { id: true },
+  });
+  if (!ownedObject) {
+    throw new Error("View not found");
+  }
+
+  const data = await getViewMutationData(user.id, viewInput);
+  const view = await prisma.view.update({ where: { id: viewId }, data });
+  revalidatePath("/views");
+  revalidatePath(`/view/${viewId}`);
+  return view;
+}
+
+export async function deleteView(viewId: string) {
+  const user = await getOrCreateAuthenticatedUser();
+  if (!user) {
+    throw new Error("Unauthorized");
+  }
+  if (typeof viewId !== "string" || !OBJECT_ID_PATTERN.test(viewId)) {
+    throw new Error("Invalid view ID");
+  }
+
+  const view = await prisma.view.findUnique({
+    where: { id: viewId },
+    select: { id: true, objectId: true },
+  });
+  if (!view) {
+    throw new Error("View not found");
+  }
+
+  const object = await prisma.object.findFirst({
+    where: { id: view.objectId, userId: user.id },
+    select: { id: true },
+  });
+  if (!object) {
+    throw new Error("View not found");
+  }
+
+  await prisma.view.delete({ where: { id: view.id } });
+  revalidatePath("/views");
+  revalidatePath(`/view/${viewId}`);
+}
+
+export async function getView(viewId: string) {
+  const user = await getOrCreateAuthenticatedUser();
+  if (!user || typeof viewId !== "string" || !OBJECT_ID_PATTERN.test(viewId)) {
+    return null;
+  }
+
+  const view = await prisma.view.findUnique({
+    where: { id: viewId },
+    include: { field: true },
+  });
+  if (!view) {
+    return null;
+  }
+
+  const object = await prisma.object.findFirst({
+    where: { id: view.objectId, userId: user.id },
+    select: { id: true, name: true },
+  });
+  if (!object) {
+    return null;
+  }
+
+  return { ...view, object };
+}
+
 export async function deleteObject(objectId: string) {
   const session = await auth0.getSession();
   const email = session?.user?.email?.toLowerCase();
@@ -1021,6 +1277,7 @@ export async function deleteObject(objectId: string) {
       throw new Error("Object not found");
     }
 
+    await transaction.view.deleteMany({ where: { objectId } });
     await transaction.changeLog.deleteMany({ where: { objectId } });
     await transaction.record.deleteMany({ where: { objectId } });
     await transaction.field.deleteMany({ where: { objectId } });
@@ -1034,6 +1291,7 @@ export async function deleteObject(objectId: string) {
 
   revalidatePath("/objects");
   revalidatePath(`/objects/${objectId}`);
+  revalidatePath("/views");
 }
 
 export async function getObjects(userEmail: string) {

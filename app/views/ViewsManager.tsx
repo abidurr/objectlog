@@ -1,0 +1,623 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import styled from "styled-components";
+import {
+  createView,
+  deleteView,
+  updateView,
+} from "@/app/actions";
+import type {
+  getObjectsWithViews,
+  ViewMutationInput,
+  ViewType,
+} from "@/app/actions";
+import {
+  ObjectBox,
+  StyledButton,
+  StyledInput,
+  StyledSelect,
+} from "@/components/StyledBits";
+
+type Objects = Awaited<ReturnType<typeof getObjectsWithViews>>;
+type ObjectItem = Objects[number];
+type ViewItem = ObjectItem["views"][number];
+type FieldItem = ObjectItem["fields"][number];
+
+const VIEW_TYPES: ViewType[] = [
+  "TABLE",
+  "KANBAN",
+  "CHART",
+  "GRAPH",
+  "CALENDAR",
+];
+
+const ViewGroups = styled.div`
+  display: grid;
+  gap: 24px;
+`;
+
+const ViewGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+`;
+
+const ViewBox = styled(ObjectBox)`
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+`;
+
+const ViewLink = styled(Link)`
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+`;
+
+const ViewDetails = styled.dl`
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 12px;
+  margin: 16px 0;
+
+  dt {
+    font-weight: 650;
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+`;
+
+const ViewForm = styled.form`
+  display: grid;
+  max-width: 640px;
+
+  label {
+    display: grid;
+    gap: 6px;
+  }
+
+  fieldset {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 12px;
+  }
+`;
+
+const FieldChoice = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  input {
+    margin: 0;
+  }
+`;
+
+const OrderActions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  button {
+    min-width: 32px;
+    padding: 4px 8px;
+    border: 1px solid #999;
+    border-radius: 4px;
+    background: white;
+    color: #222;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+`;
+
+const ActionRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+
+  button {
+    margin: 0;
+  }
+`;
+
+const getConfigRecord = (config: unknown): Record<string, unknown> => {
+  if (!config || typeof config !== "object" || Array.isArray(config)) {
+    return {};
+  }
+  return config as Record<string, unknown>;
+};
+
+const getConfiguredFieldIds = (config: unknown) => {
+  const record = getConfigRecord(config);
+  return Array.isArray(record.fieldIds)
+    ? record.fieldIds.filter(
+        (fieldId): fieldId is string => typeof fieldId === "string",
+      )
+    : [];
+};
+
+const getConfiguredFieldId = (view: ViewItem) => {
+  const configFieldId = getConfigRecord(view.config).fieldId;
+  return view.fieldId ??
+    (typeof configFieldId === "string" ? configFieldId : "");
+};
+
+const isMultiFieldView = (viewType: ViewType) =>
+  viewType === "TABLE" || viewType === "KANBAN";
+
+const getEligibleFields = (fields: FieldItem[], viewType: ViewType) =>
+  fields.filter((field) => {
+    if (viewType === "CALENDAR") {
+      return field.fieldType === "DATE" || field.fieldType === "DATETIME";
+    }
+    if (viewType === "CHART" || viewType === "GRAPH") {
+      return (
+        field.fieldType === "ROUNDNUMBER" ||
+        field.fieldType === "DECIMALNUMBER"
+      );
+    }
+    return true;
+  });
+
+const ViewCard = ({
+  object,
+  view,
+  onEdit,
+}: {
+  object: ObjectItem;
+  view: ViewItem;
+  onEdit: () => void;
+}) => {
+  const router = useRouter();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState("");
+  const configFieldIds = getConfiguredFieldIds(view.config);
+  const configuredFields = configFieldIds
+    .map((fieldId) => object.fields.find((field) => field.id === fieldId))
+    .filter((field): field is FieldItem => Boolean(field));
+  const fieldLabel =
+    view.field?.name ||
+    configuredFields.map((field) => field.name).join(", ") ||
+    "—";
+  const configLabel = isMultiFieldView(view.viewType)
+    ? configuredFields.length > 0
+      ? configuredFields
+          .map((field, index) => `${index + 1}. ${field.name}`)
+          .join(", ")
+      : "No fields selected"
+    : view.field?.name || "No field selected";
+
+  const removeView = async () => {
+    setIsDeleting(true);
+    setError("");
+    try {
+      await deleteView(view.id);
+      router.refresh();
+    } catch (caughtError) {
+      console.error("Could not delete view:", caughtError);
+      setError(
+        process.env.NODE_ENV === "development" && caughtError instanceof Error
+          ? caughtError.message
+          : "Could not delete view. Please try again.",
+      );
+      setIsDeleting(false);
+      setConfirmingDelete(false);
+    }
+  };
+
+  return (
+    <ViewBox>
+      <h3>
+        <ViewLink href={`/view/${view.id}`}>{view.name || "Untitled view"}</ViewLink>
+      </h3>
+      <ViewDetails>
+        <dt>Type</dt>
+        <dd>{view.viewType}</dd>
+        <dt>Object</dt>
+        <dd>{object.name}</dd>
+        <dt>Field</dt>
+        <dd>{fieldLabel}</dd>
+        <dt>Config</dt>
+        <dd>{configLabel}</dd>
+      </ViewDetails>
+      <ActionRow>
+        <StyledButton type="button" onClick={onEdit} disabled={isDeleting}>
+          Edit
+        </StyledButton>
+        {!confirmingDelete ? (
+          <StyledButton
+            type="button"
+            $btnclr="red"
+            onClick={() => setConfirmingDelete(true)}
+            disabled={isDeleting}
+          >
+            Delete
+          </StyledButton>
+        ) : (
+          <>
+            <span>Delete this view?</span>
+            <StyledButton
+              type="button"
+              onClick={() => setConfirmingDelete(false)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </StyledButton>
+            <StyledButton
+              type="button"
+              $btnclr="red"
+              onClick={removeView}
+              disabled={isDeleting}
+            >
+              {isDeleting ? "Deleting..." : "Confirm delete"}
+            </StyledButton>
+          </>
+        )}
+      </ActionRow>
+      {error && <p role="alert">{error}</p>}
+    </ViewBox>
+  );
+};
+
+const ViewEditor = ({
+  objects,
+  view,
+  onCancel,
+  onSaved,
+}: {
+  objects: Objects;
+  view?: ViewItem;
+  onCancel?: () => void;
+  onSaved?: () => void;
+}) => {
+  const router = useRouter();
+  const initialObject = objects.find((object) => object.id === view?.objectId);
+  const initialConfigFieldIds = getConfiguredFieldIds(view?.config).filter(
+    (fieldId) => initialObject?.fields.some((field) => field.id === fieldId),
+  );
+  const [values, setValues] = useState<ViewMutationInput>({
+    name: view?.name ?? "",
+    objectId: view?.objectId ?? objects[0]?.id ?? "",
+    viewType: view?.viewType ?? "TABLE",
+    fieldIds: initialConfigFieldIds,
+    fieldId: view ? getConfiguredFieldId(view) : "",
+  });
+  const [isSaving, setIsSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const object = objects.find((item) => item.id === values.objectId);
+  const fields = object?.fields ?? [];
+  const eligibleFields = getEligibleFields(fields, values.viewType);
+  const isMultiple = isMultiFieldView(values.viewType);
+
+  const submitView = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSaving) {
+      return;
+    }
+    if (!values.name.trim()) {
+      setError("View name is required.");
+      setMessage("");
+      return;
+    }
+    if (!isMultiple && !values.fieldId) {
+      setError(
+        values.viewType === "CALENDAR"
+          ? "Select a date or datetime field."
+          : "Select a round or decimal number field.",
+      );
+      setMessage("");
+      return;
+    }
+
+    setIsSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      const input = {
+        ...values,
+        fieldIds: isMultiple ? values.fieldIds : [],
+        fieldId: isMultiple ? "" : values.fieldId,
+      };
+      if (view) {
+        await updateView({ ...input, viewId: view.id });
+        onSaved?.();
+      } else {
+        await createView(input);
+        setValues({
+          name: "",
+          objectId: values.objectId,
+          viewType: "TABLE",
+          fieldIds: [],
+          fieldId: "",
+        });
+        setMessage("View created.");
+      }
+      router.refresh();
+    } catch (caughtError) {
+      console.error("Could not save view:", caughtError);
+      setError(
+        process.env.NODE_ENV === "development" && caughtError instanceof Error
+          ? caughtError.message
+          : "Could not save view. Please try again.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const toggleField = (fieldId: string, checked: boolean) => {
+    setValues((current) => ({
+      ...current,
+      fieldIds: checked
+        ? [...current.fieldIds, fieldId]
+        : current.fieldIds.filter((selectedId) => selectedId !== fieldId),
+    }));
+  };
+
+  const moveField = (fieldId: string, offset: -1 | 1) => {
+    setValues((current) => {
+      const index = current.fieldIds.indexOf(fieldId);
+      const targetIndex = index + offset;
+      if (
+        index < 0 ||
+        targetIndex < 0 ||
+        targetIndex >= current.fieldIds.length
+      ) {
+        return current;
+      }
+      const fieldIds = [...current.fieldIds];
+      [fieldIds[index], fieldIds[targetIndex]] = [
+        fieldIds[targetIndex],
+        fieldIds[index],
+      ];
+      return { ...current, fieldIds };
+    });
+  };
+
+  return (
+    <ViewForm onSubmit={submitView}>
+      <h3>{view ? "Edit view" : "Create view"}</h3>
+      <label>
+        View name
+        <StyledInput
+          value={values.name}
+          onChange={(event) =>
+            setValues((current) => ({ ...current, name: event.target.value }))
+          }
+          required
+        />
+      </label>
+      <label>
+        Object
+        <StyledSelect
+          value={values.objectId}
+          onChange={(event) =>
+            setValues((current) => ({
+              ...current,
+              objectId: event.target.value,
+              fieldIds: [],
+              fieldId: "",
+            }))
+          }
+          required
+        >
+          <option value="" disabled>
+            Select an object
+          </option>
+          {objects.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </StyledSelect>
+      </label>
+      <label>
+        View type
+        <StyledSelect
+          value={values.viewType}
+          onChange={(event) => {
+            const viewType = VIEW_TYPES.find(
+              (candidate) => candidate === event.target.value,
+            );
+            if (viewType) {
+              setValues((current) => ({
+                ...current,
+                viewType,
+                fieldIds: [],
+                fieldId: "",
+              }));
+            }
+          }}
+        >
+          {VIEW_TYPES.map((viewType) => (
+            <option key={viewType} value={viewType}>
+              {viewType}
+            </option>
+          ))}
+        </StyledSelect>
+      </label>
+
+      {isMultiple ? (
+        <fieldset>
+          <legend>Fields to display (use arrows to set order)</legend>
+          {fields.length === 0 ? (
+            <p>This object has no fields yet.</p>
+          ) : (
+            fields.map((field) => {
+              const index = values.fieldIds.indexOf(field.id);
+              return (
+                <FieldChoice key={field.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={index >= 0}
+                      onChange={(event) =>
+                        toggleField(field.id, event.target.checked)
+                      }
+                    />
+                    {field.name} <small>({field.fieldType})</small>
+                  </label>
+                  {index >= 0 && (
+                    <OrderActions>
+                      <span>{index + 1}</span>
+                      <button
+                        type="button"
+                        aria-label={`Move ${field.name} up`}
+                        onClick={() => moveField(field.id, -1)}
+                        disabled={index === 0}
+                      >
+                        Up
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Move ${field.name} down`}
+                        onClick={() => moveField(field.id, 1)}
+                        disabled={index === values.fieldIds.length - 1}
+                      >
+                        Down
+                      </button>
+                    </OrderActions>
+                  )}
+                </FieldChoice>
+              );
+            })
+          )}
+        </fieldset>
+      ) : (
+        <label>
+          {values.viewType === "CALENDAR"
+            ? "Date or datetime field"
+            : "Round or decimal number field"}
+          <StyledSelect
+            value={values.fieldId}
+            onChange={(event) =>
+              setValues((current) => ({
+                ...current,
+                fieldId: event.target.value,
+              }))
+            }
+            required
+          >
+            <option value="">Select a field</option>
+            {eligibleFields.map((field) => (
+              <option key={field.id} value={field.id}>
+                {field.name} ({field.fieldType})
+              </option>
+            ))}
+          </StyledSelect>
+          {eligibleFields.length === 0 && (
+            <small>
+              {values.viewType === "CALENDAR"
+                ? "Add a date or datetime field to this object first."
+                : "Add a round or decimal number field to this object first."}
+            </small>
+          )}
+        </label>
+      )}
+
+      <ActionRow>
+        <StyledButton
+          type="submit"
+          $btnclr="green"
+          disabled={isSaving || objects.length === 0}
+        >
+          {isSaving ? "Saving..." : view ? "Save changes" : "Create view"}
+        </StyledButton>
+        {onCancel && (
+          <StyledButton
+            type="button"
+            onClick={onCancel}
+            disabled={isSaving}
+          >
+            Cancel
+          </StyledButton>
+        )}
+      </ActionRow>
+      {message && <p role="status">{message}</p>}
+      {error && <p role="alert">{error}</p>}
+    </ViewForm>
+  );
+};
+
+const ViewsManager = ({ objects }: { objects: Objects }) => {
+  const [editingViewId, setEditingViewId] = useState<string | null>(null);
+  const objectsWithViews = objects.filter((object) => object.views.length > 0);
+
+  return (
+    <>
+      <h1>Views</h1>
+      {objectsWithViews.length > 0 ? (
+        <ViewGroups>
+          {objectsWithViews.map((object) => (
+            <section key={object.id}>
+              <h2>{object.name}</h2>
+              <ViewGrid>
+                {object.views.map((view) =>
+                  editingViewId === view.id ? (
+                    <ViewBox key={view.id}>
+                      <ViewEditor
+                        objects={objects}
+                        view={view}
+                        onCancel={() => setEditingViewId(null)}
+                        onSaved={() => setEditingViewId(null)}
+                      />
+                    </ViewBox>
+                  ) : (
+                    <ViewCard
+                      key={view.id}
+                      object={object}
+                      view={view}
+                      onEdit={() => setEditingViewId(view.id)}
+                    />
+                  ),
+                )}
+              </ViewGrid>
+            </section>
+          ))}
+        </ViewGroups>
+      ) : (
+        <p>No views yet.</p>
+      )}
+
+      <ObjectBox style={{ boxSizing: "border-box", width: "100%" }}>
+        {objects.length === 0 ? (
+          <>
+            <h2>Create a view</h2>
+            <p>Create an object before adding views.</p>
+          </>
+        ) : (
+          <ViewEditor objects={objects} />
+        )}
+      </ObjectBox>
+    </>
+  );
+};
+
+export { ViewsManager };
