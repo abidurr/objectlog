@@ -30,7 +30,6 @@ const VIEW_TYPES: ViewType[] = [
   "TABLE",
   "KANBAN",
   "CHART",
-  "GRAPH",
   "CALENDAR",
 ];
 
@@ -207,7 +206,7 @@ const getEligibleFields = (fields: FieldItem[], viewType: ViewType) =>
     if (viewType === "CALENDAR") {
       return field.fieldType === "DATE" || field.fieldType === "DATETIME";
     }
-    if (viewType === "CHART" || viewType === "GRAPH") {
+    if (viewType === "CHART") {
       return (
         field.fieldType === "ROUNDNUMBER" ||
         field.fieldType === "DECIMALNUMBER"

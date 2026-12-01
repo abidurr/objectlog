@@ -7,7 +7,7 @@ import { Prisma } from "@prisma/client";
 import type { ViewType as PrismaViewType } from "@prisma/client";
 import { stringifyCsv } from "@/lib/csv";
 
-const VIEW_TYPES = ["KANBAN", "CHART", "GRAPH", "TABLE", "CALENDAR"] as const;
+const VIEW_TYPES = ["KANBAN", "CHART", "TABLE", "CALENDAR"] as const;
 const OBJECT_ID_PATTERN = /^[\da-f]{24}$/i;
 
 export type ViewType = PrismaViewType;

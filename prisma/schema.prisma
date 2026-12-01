@@ -105,7 +105,6 @@ model Field {
 enum ViewType {
   KANBAN
   CHART
-  GRAPH
   TABLE
   CALENDAR
 }
