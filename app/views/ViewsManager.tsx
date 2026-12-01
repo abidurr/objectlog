@@ -45,6 +45,7 @@ const ViewGrid = styled.div`
 `;
 
 const ViewBox = styled(ObjectBox)`
+  position: relative;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -58,6 +59,19 @@ const ViewLink = styled(Link)`
 
   &:hover {
     text-decoration: underline;
+  }
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    cursor: pointer;
+  }
+
+  &:focus-visible::after {
+    border-radius: 12px;
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
   }
 `;
 
@@ -134,6 +148,8 @@ const OrderActions = styled.div`
 `;
 
 const ActionRow = styled.div`
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
