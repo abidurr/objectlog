@@ -18,6 +18,8 @@ export type ViewMutationInput = {
   viewType: ViewType;
   fieldIds: string[];
   fieldId: string;
+  columnOrder?: string[];
+  cardOrder?: Record<string, string[]>;
 };
 
 // READ actions
@@ -860,7 +862,7 @@ export async function updateRecord({
 }: {
   objectId: string;
   recordId: string;
-  name: string;
+  name?: string;
   values: Record<string, RecordFieldInputValue>;
 }) {
   const session = await auth0.getSession();
@@ -875,8 +877,8 @@ export async function updateRecord({
     throw new Error("Unauthorized");
   }
 
-  const recordName = name.trim();
-  if (!recordName) {
+  const recordName = name?.trim();
+  if (name !== undefined && !recordName) {
     throw new Error("A record name is required");
   }
 
@@ -915,7 +917,7 @@ export async function updateRecord({
       newValue: string | null;
     }[] = [];
 
-    if (record.name !== recordName) {
+    if (recordName !== undefined && record.name !== recordName) {
       changeLogs.push({
         objectId,
         recordId,
@@ -1082,7 +1084,7 @@ async function getViewMutationData(userId: string, input: ViewMutationInput) {
   let fieldId: string | null = null;
   let config: Prisma.InputJsonValue;
 
-  if (input.viewType === "TABLE" || input.viewType === "KANBAN") {
+  if (input.viewType === "TABLE") {
     if (
       !Array.isArray(input.fieldIds) ||
       input.fieldIds.some(
@@ -1102,6 +1104,106 @@ async function getViewMutationData(userId: string, input: ViewMutationInput) {
       throw new Error("One or more selected fields do not belong to this object");
     }
     config = { fieldIds: input.fieldIds };
+  } else if (input.viewType === "KANBAN") {
+    if (
+      !Array.isArray(input.fieldIds) ||
+      input.fieldIds.some(
+        (id) => typeof id !== "string" || !OBJECT_ID_PATTERN.test(id),
+      ) ||
+      new Set(input.fieldIds).size !== input.fieldIds.length ||
+      typeof input.fieldId !== "string" ||
+      !OBJECT_ID_PATTERN.test(input.fieldId)
+    ) {
+      throw new Error("Invalid Kanban view fields");
+    }
+
+    const [fields, groupField] = await Promise.all([
+      prisma.field.findMany({
+        where: { objectId: object.id, id: { in: input.fieldIds } },
+        select: { id: true },
+      }),
+      prisma.field.findFirst({
+        where: { id: input.fieldId, objectId: object.id },
+        select: {
+          id: true,
+          fieldType: true,
+          options: true,
+          canEdit: true,
+          visible: true,
+        },
+      }),
+    ]);
+    if (fields.length !== input.fieldIds.length) {
+      throw new Error("One or more selected card fields do not belong to this object");
+    }
+    if (
+      !groupField ||
+      groupField.fieldType !== "SELECT" ||
+      !groupField.canEdit ||
+      !groupField.visible
+    ) {
+      throw new Error("Kanban views require an editable, visible Select field");
+    }
+
+    const allowedColumns = [...new Set(groupField.options)];
+    const requestedColumnOrder = input.columnOrder ?? allowedColumns;
+    if (
+      !Array.isArray(requestedColumnOrder) ||
+      requestedColumnOrder.some(
+        (column) =>
+          typeof column !== "string" ||
+          (column !== "" && !allowedColumns.includes(column)),
+      ) ||
+      new Set(requestedColumnOrder).size !== requestedColumnOrder.length
+    ) {
+      throw new Error("Invalid Kanban column order");
+    }
+    const columnOrder = [
+      ...requestedColumnOrder,
+      ...allowedColumns.filter(
+        (column) => !requestedColumnOrder.includes(column),
+      ),
+      ...(requestedColumnOrder.includes("") ? [] : [""]),
+    ];
+    const cardOrder = input.cardOrder ?? {};
+    if (!cardOrder || typeof cardOrder !== "object" || Array.isArray(cardOrder)) {
+      throw new Error("Invalid Kanban card order");
+    }
+    const allowedColumnSet = new Set([...allowedColumns, ""]);
+    const cardOrderEntries = Object.entries(cardOrder);
+    if (
+      cardOrderEntries.some(
+        ([column, recordIds]) =>
+          !allowedColumnSet.has(column) ||
+          !Array.isArray(recordIds) ||
+          recordIds.some(
+            (recordId) =>
+              typeof recordId !== "string" ||
+              !OBJECT_ID_PATTERN.test(recordId),
+          ),
+      )
+    ) {
+      throw new Error("Invalid Kanban card order");
+    }
+    const orderedRecordIds = cardOrderEntries.flatMap(([, recordIds]) => recordIds);
+    if (new Set(orderedRecordIds).size !== orderedRecordIds.length) {
+      throw new Error("A record cannot appear in multiple Kanban columns");
+    }
+    const orderedRecords = await prisma.record.findMany({
+      where: { objectId: object.id, id: { in: orderedRecordIds } },
+      select: { id: true },
+    });
+    if (orderedRecords.length !== orderedRecordIds.length) {
+      throw new Error("Kanban card order contains records from another object");
+    }
+
+    fieldId = groupField.id;
+    config = {
+      fieldId,
+      fieldIds: input.fieldIds,
+      columnOrder,
+      cardOrder: Object.fromEntries(cardOrderEntries),
+    };
   } else {
     if (
       !Array.isArray(input.fieldIds) ||
@@ -1143,6 +1245,108 @@ async function getViewMutationData(userId: string, input: ViewMutationInput) {
     fieldId,
     config,
   };
+}
+
+export async function updateKanbanConfig({
+  viewId,
+  columnOrder,
+  cardOrder,
+}: {
+  viewId: string;
+  columnOrder: string[];
+  cardOrder: Record<string, string[]>;
+}) {
+  const user = await getOrCreateAuthenticatedUser();
+  if (!user) {
+    throw new Error("Unauthorized");
+  }
+  if (typeof viewId !== "string" || !OBJECT_ID_PATTERN.test(viewId)) {
+    throw new Error("Invalid view ID");
+  }
+
+  const view = await prisma.view.findUnique({
+    where: { id: viewId },
+    include: { field: true },
+  });
+  if (!view || view.viewType !== "KANBAN" || !view.field) {
+    throw new Error("Kanban view not found");
+  }
+
+  const object = await prisma.object.findFirst({
+    where: { id: view.objectId, userId: user.id },
+    select: { id: true },
+  });
+  if (!object) {
+    throw new Error("Kanban view not found");
+  }
+  if (
+    view.field.fieldType !== "SELECT" ||
+    view.field.objectId !== view.objectId ||
+    !view.field.canEdit ||
+    !view.field.visible
+  ) {
+    throw new Error("Kanban field is not editable");
+  }
+
+  const allowedColumns = [...new Set(view.field.options)];
+  const expectedColumnOrder = [...allowedColumns, ""];
+  if (
+    !Array.isArray(columnOrder) ||
+    columnOrder.length !== expectedColumnOrder.length ||
+    new Set(columnOrder).size !== columnOrder.length ||
+    expectedColumnOrder.some((column) => !columnOrder.includes(column))
+  ) {
+    throw new Error("Invalid Kanban column order");
+  }
+
+  if (!cardOrder || typeof cardOrder !== "object" || Array.isArray(cardOrder)) {
+    throw new Error("Invalid Kanban card order");
+  }
+  const allowedColumnSet = new Set(expectedColumnOrder);
+  const cardOrderEntries = Object.entries(cardOrder);
+  if (
+    cardOrderEntries.some(
+      ([column, recordIds]) =>
+        !allowedColumnSet.has(column) ||
+        !Array.isArray(recordIds) ||
+        recordIds.some(
+          (recordId) =>
+            typeof recordId !== "string" ||
+            !OBJECT_ID_PATTERN.test(recordId),
+        ),
+    )
+  ) {
+    throw new Error("Invalid Kanban card order");
+  }
+  const orderedRecordIds = cardOrderEntries.flatMap(([, recordIds]) => recordIds);
+  if (new Set(orderedRecordIds).size !== orderedRecordIds.length) {
+    throw new Error("A record cannot appear in multiple Kanban columns");
+  }
+  const orderedRecords = await prisma.record.findMany({
+    where: { objectId: object.id, id: { in: orderedRecordIds } },
+    select: { id: true },
+  });
+  if (orderedRecords.length !== orderedRecordIds.length) {
+    throw new Error("Kanban card order contains records from another object");
+  }
+
+  const config = view.config;
+  const storedConfig =
+    config && typeof config === "object" && !Array.isArray(config)
+      ? config
+      : {};
+  await prisma.view.update({
+    where: { id: view.id },
+    data: {
+      config: {
+        ...storedConfig,
+        fieldId: view.field.id,
+        columnOrder,
+        cardOrder: Object.fromEntries(cardOrderEntries),
+      },
+    },
+  });
+  revalidatePath(`/view/${viewId}`);
 }
 
 export async function createView(input: ViewMutationInput) {
@@ -1239,7 +1443,12 @@ export async function getView(viewId: string) {
 
   const object = await prisma.object.findFirst({
     where: { id: view.objectId, userId: user.id },
-    select: { id: true, name: true },
+    select: {
+      id: true,
+      name: true,
+      fields: { orderBy: { name: "asc" } },
+      records: { orderBy: { createdAt: "desc" } },
+    },
   });
   if (!object) {
     return null;

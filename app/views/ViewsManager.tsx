@@ -161,17 +161,49 @@ const getConfiguredFieldIds = (config: unknown) => {
     : [];
 };
 
+const getConfiguredColumnOrder = (config: unknown) => {
+  const columnOrder = getConfigRecord(config).columnOrder;
+  return Array.isArray(columnOrder)
+    ? columnOrder.filter(
+        (column): column is string => typeof column === "string",
+      )
+    : [];
+};
+
+const getConfiguredCardOrder = (config: unknown) => {
+  const cardOrder = getConfigRecord(config).cardOrder;
+  if (!cardOrder || typeof cardOrder !== "object" || Array.isArray(cardOrder)) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(cardOrder)
+      .filter(
+        (entry): entry is [string, string[]] =>
+          Array.isArray(entry[1]) &&
+          entry[1].every((recordId) => typeof recordId === "string"),
+      )
+      .map(([column, recordIds]) => [column, recordIds]),
+  );
+};
+
 const getConfiguredFieldId = (view: ViewItem) => {
   const configFieldId = getConfigRecord(view.config).fieldId;
   return view.fieldId ??
     (typeof configFieldId === "string" ? configFieldId : "");
 };
 
-const isMultiFieldView = (viewType: ViewType) =>
+const hasConfiguredFields = (viewType: ViewType) =>
   viewType === "TABLE" || viewType === "KANBAN";
 
 const getEligibleFields = (fields: FieldItem[], viewType: ViewType) =>
   fields.filter((field) => {
+    if (viewType === "KANBAN") {
+      return (
+        field.fieldType === "SELECT" &&
+        field.canEdit &&
+        field.visible
+      );
+    }
     if (viewType === "CALENDAR") {
       return field.fieldType === "DATE" || field.fieldType === "DATETIME";
     }
@@ -205,13 +237,21 @@ const ViewCard = ({
     view.field?.name ||
     configuredFields.map((field) => field.name).join(", ") ||
     "—";
-  const configLabel = isMultiFieldView(view.viewType)
+  const config = getConfigRecord(view.config);
+  const configLabel = view.viewType === "KANBAN"
+    ? `Cards: ${
+        configuredFields.map((field) => field.name).join(", ") || "No fields"
+      }; Columns: ${
+        getConfiguredColumnOrder(view.config).join(", ") || "No columns"
+      }`
+    : view.viewType === "TABLE"
     ? configuredFields.length > 0
       ? configuredFields
           .map((field, index) => `${index + 1}. ${field.name}`)
           .join(", ")
       : "No fields selected"
-    : view.field?.name || "No field selected";
+    : view.field?.name ||
+      (typeof config.fieldId === "string" ? config.fieldId : "No field selected");
 
   const removeView = async () => {
     setIsDeleting(true);
@@ -301,12 +341,16 @@ const ViewEditor = ({
   const initialConfigFieldIds = getConfiguredFieldIds(view?.config).filter(
     (fieldId) => initialObject?.fields.some((field) => field.id === fieldId),
   );
+  const initialColumnOrder = getConfiguredColumnOrder(view?.config);
+  const initialCardOrder = getConfiguredCardOrder(view?.config);
   const [values, setValues] = useState<ViewMutationInput>({
     name: view?.name ?? "",
     objectId: view?.objectId ?? objects[0]?.id ?? "",
     viewType: view?.viewType ?? "TABLE",
     fieldIds: initialConfigFieldIds,
     fieldId: view ? getConfiguredFieldId(view) : "",
+    columnOrder: initialColumnOrder,
+    cardOrder: initialCardOrder,
   });
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -314,7 +358,6 @@ const ViewEditor = ({
   const object = objects.find((item) => item.id === values.objectId);
   const fields = object?.fields ?? [];
   const eligibleFields = getEligibleFields(fields, values.viewType);
-  const isMultiple = isMultiFieldView(values.viewType);
 
   const submitView = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -326,11 +369,13 @@ const ViewEditor = ({
       setMessage("");
       return;
     }
-    if (!isMultiple && !values.fieldId) {
+    if (values.viewType !== "TABLE" && !values.fieldId) {
       setError(
-        values.viewType === "CALENDAR"
-          ? "Select a date or datetime field."
-          : "Select a round or decimal number field.",
+        values.viewType === "KANBAN"
+          ? "Select a Select field for the Kanban columns."
+          : values.viewType === "CALENDAR"
+            ? "Select a date or datetime field."
+            : "Select a round or decimal number field.",
       );
       setMessage("");
       return;
@@ -342,8 +387,11 @@ const ViewEditor = ({
     try {
       const input = {
         ...values,
-        fieldIds: isMultiple ? values.fieldIds : [],
-        fieldId: isMultiple ? "" : values.fieldId,
+        fieldIds: hasConfiguredFields(values.viewType) ? values.fieldIds : [],
+        fieldId: values.viewType === "TABLE" ? "" : values.fieldId,
+        columnOrder:
+          values.viewType === "KANBAN" ? values.columnOrder : undefined,
+        cardOrder: values.viewType === "KANBAN" ? values.cardOrder : undefined,
       };
       if (view) {
         await updateView({ ...input, viewId: view.id });
@@ -356,6 +404,8 @@ const ViewEditor = ({
           viewType: "TABLE",
           fieldIds: [],
           fieldId: "",
+          columnOrder: undefined,
+          cardOrder: undefined,
         });
         setMessage("View created.");
       }
@@ -424,6 +474,8 @@ const ViewEditor = ({
               objectId: event.target.value,
               fieldIds: [],
               fieldId: "",
+              columnOrder: [],
+              cardOrder: {},
             }))
           }
           required
@@ -452,6 +504,8 @@ const ViewEditor = ({
                 viewType,
                 fieldIds: [],
                 fieldId: "",
+                columnOrder: [],
+                cardOrder: {},
               }));
             }
           }}
@@ -464,9 +518,44 @@ const ViewEditor = ({
         </StyledSelect>
       </label>
 
-      {isMultiple ? (
+      {values.viewType === "KANBAN" && (
+        <label>
+          Kanban columns (Select field)
+          <StyledSelect
+            value={values.fieldId}
+            onChange={(event) =>
+              setValues((current) => ({
+                ...current,
+                fieldId: event.target.value,
+                columnOrder: [],
+                cardOrder: {},
+              }))
+            }
+            required
+          >
+            <option value="">Select a field</option>
+            {eligibleFields.map((field) => (
+              <option key={field.id} value={field.id}>
+                {field.name}
+              </option>
+            ))}
+          </StyledSelect>
+          {eligibleFields.length === 0 && (
+            <small>
+              Add a visible, editable Select field with options to this object
+              first.
+            </small>
+          )}
+        </label>
+      )}
+
+      {hasConfiguredFields(values.viewType) ? (
         <fieldset>
-          <legend>Fields to display (use arrows to set order)</legend>
+          <legend>
+            {values.viewType === "TABLE"
+              ? "Table columns (use arrows to set order)"
+              : "Fields to show on cards"}
+          </legend>
           {fields.length === 0 ? (
             <p>This object has no fields yet.</p>
           ) : (
@@ -534,9 +623,9 @@ const ViewEditor = ({
           </StyledSelect>
           {eligibleFields.length === 0 && (
             <small>
-              {values.viewType === "CALENDAR"
-                ? "Add a date or datetime field to this object first."
-                : "Add a round or decimal number field to this object first."}
+                {values.viewType === "CALENDAR"
+                  ? "Add a date or datetime field to this object first."
+                  : "Add a round or decimal number field to this object first."}
             </small>
           )}
         </label>

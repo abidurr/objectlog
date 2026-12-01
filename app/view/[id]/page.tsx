@@ -1,38 +1,83 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import styled from "styled-components";
 import { notFound } from "next/navigation";
+import styled from "styled-components";
 import { getView } from "@/app/actions";
-import { Container, Header, Login, UserNavigation } from "@/components";
-import { ObjectBox } from "@/components/StyledBits";
+import type { ViewFieldItem } from "@/components/ViewRecordData";
+import { ViewsContainer } from "@/components/ViewsContainer";
+import { TableView } from "@/components/views/TableView";
 import { auth0 } from "@/lib/auth0";
+import { Header, Login, UserNavigation } from "@/components";
+import { Container } from "@/components/Container";
+import { CalendarView } from "@/components/views/CalendarView";
+import { ChartView } from "@/components/views/ChartView";
+import { KanbanView } from "@/components/views/KanbanView";
 
-const ViewRecord = styled(ObjectBox)`
-  box-sizing: border-box;
-  width: 100%;
+const ViewHeading = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 24px;
 
-  dl {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 8px 16px;
+  h1 {
+    margin-bottom: 4px;
   }
 
-  dt {
-    font-weight: 650;
-  }
-
-  dd {
-    min-width: 0;
+  p {
     margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  pre {
-    margin: 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
 `;
+
+function getConfigRecord(config: unknown): Record<string, unknown> {
+  if (!config || typeof config !== "object" || Array.isArray(config)) {
+    return {};
+  }
+  return config as Record<string, unknown>;
+}
+
+function getConfiguredFieldIds(config: unknown) {
+  const fieldIds = getConfigRecord(config).fieldIds;
+  return Array.isArray(fieldIds)
+    ? fieldIds.filter((fieldId): fieldId is string => typeof fieldId === "string")
+    : [];
+}
+
+function getConfiguredColumnOrder(config: unknown) {
+  const columnOrder = getConfigRecord(config).columnOrder;
+  return Array.isArray(columnOrder)
+    ? columnOrder.filter(
+        (column): column is string => typeof column === "string",
+      )
+    : [];
+}
+
+function getConfiguredCardOrder(config: unknown) {
+  const cardOrder = getConfigRecord(config).cardOrder;
+  if (!cardOrder || typeof cardOrder !== "object" || Array.isArray(cardOrder)) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(cardOrder).filter(
+      (entry): entry is [string, string[]] =>
+        Array.isArray(entry[1]) &&
+        entry[1].every((recordId) => typeof recordId === "string"),
+    ),
+  );
+}
+
+function getViewField(
+  fields: ViewFieldItem[],
+  viewFieldId: string | null,
+  config: unknown,
+) {
+  const configuredFieldId = getConfigRecord(config).fieldId;
+  const fieldId =
+    viewFieldId ??
+    (typeof configuredFieldId === "string" ? configuredFieldId : "");
+  return fields.find((field) => field.id === fieldId);
+}
 
 export default function ViewPage({
   params,
@@ -46,9 +91,9 @@ export default function ViewPage({
       </Suspense>
       <Suspense
         fallback={
-          <Container>
+          <ViewsContainer>
             <p>Loading view...</p>
-          </Container>
+          </ViewsContainer>
         }
       >
         {params.then(({ id }) => (
@@ -74,27 +119,80 @@ async function ViewContent({ id }: { id: string }) {
     notFound();
   }
 
+  const objectFields: ViewFieldItem[] = view.object.fields;
+  const selectedFields = getConfiguredFieldIds(view.config)
+    .map((fieldId) => objectFields.find((field) => field.id === fieldId))
+    .filter((field): field is ViewFieldItem => Boolean(field));
+  const viewField = getViewField(objectFields, view.fieldId, view.config);
+  const records = view.object.records;
+  const kanbanKey = JSON.stringify({
+    fieldId: view.fieldId,
+    columnOrder: getConfiguredColumnOrder(view.config),
+    cardOrder: getConfiguredCardOrder(view.config),
+    cardFieldIds: getConfiguredFieldIds(view.config),
+    records: records.map((record) => [record.id, record.updatedAt]),
+  });
+
   return (
     <>
       <UserNavigation session={session} />
-      <Container>
+      <ViewsContainer>
         <Link href="/views">Back to views</Link>
-        <h1>{view.name || "Untitled view"}</h1>
-        <ViewRecord>
-          <dl>
-            <dt>Type</dt>
-            <dd>{view.viewType}</dd>
-            <dt>Object</dt>
-            <dd>{view.object.name}</dd>
-            <dt>Field</dt>
-            <dd>{view.field?.name ?? "—"}</dd>
-            <dt>Config</dt>
-            <dd>
-              <pre>{JSON.stringify(view.config, null, 2)}</pre>
-            </dd>
-          </dl>
-        </ViewRecord>
-      </Container>
+        <ViewHeading>
+          <div>
+            <h1>{view.name || "Untitled view"}</h1>
+            <p>
+              {view.object.name} | {view.viewType}
+              {viewField ? ` | ${viewField.name}` : ""}
+            </p>
+          </div>
+        </ViewHeading>
+
+        {view.viewType === "TABLE" ? (
+          <TableView fields={selectedFields} records={records} />
+        ) : view.viewType === "KANBAN" ? (
+          <>
+            {records.length === 0 && <p>No records yet.</p>}
+            {viewField?.fieldType === "SELECT" ? (
+              <KanbanView
+                key={kanbanKey}
+                viewId={view.id}
+                objectId={view.object.id}
+                groupField={viewField}
+                cardFields={selectedFields}
+                records={records}
+                columnOrder={getConfiguredColumnOrder(view.config)}
+                cardOrder={getConfiguredCardOrder(view.config)}
+              />
+            ) : (
+              <p role="alert">This Kanban view has no valid Select field.</p>
+            )}
+          </>
+        ) : view.viewType === "CALENDAR" ? (
+          viewField &&
+          (viewField.fieldType === "DATE" || viewField.fieldType === "DATETIME") ? (
+            <CalendarView
+              records={records}
+              fields={objectFields}
+              dateField={viewField}
+            />
+          ) : (
+            <p role="alert">This calendar view has no valid date field.</p>
+          )
+        ) : viewField &&
+          (viewField.fieldType === "ROUNDNUMBER" ||
+            viewField.fieldType === "DECIMALNUMBER") ? (
+          <ChartView
+            records={records}
+            fields={objectFields}
+            numberField={viewField}
+          />
+        ) : (
+          <p role="alert">
+            This chart view has no valid round or decimal number field.
+          </p>
+        )}
+      </ViewsContainer>
     </>
   );
 }

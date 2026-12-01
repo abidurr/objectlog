@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Onest } from "next/font/google";
+import "react-calendar/dist/Calendar.css";
 import { theme } from "../components/theme";
 import StyledComponentsRegistry from "../lib/registry";
 
