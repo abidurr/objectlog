@@ -10,7 +10,8 @@ export type RecordFieldType =
   | "DATETIME"
   | "SELECT"
   | "MULTISELECT"
-  | "ROUNDNUMBER";
+  | "ROUNDNUMBER"
+  | "DECIMALNUMBER";
 
 export type RecordFieldDefinition = {
   id: string;
@@ -171,7 +172,7 @@ export const MultiSelectFieldInput = ({
   );
 };
 
-export const RoundNumberFieldInput = ({
+export const NumberFieldInput = ({
   field,
   value,
   onChange,
@@ -205,6 +206,7 @@ export const RecordFieldInput = (props: FieldInputProps) => {
     case "MULTISELECT":
       return <MultiSelectFieldInput {...props} />;
     case "ROUNDNUMBER":
-      return <RoundNumberFieldInput {...props} />;
+    case "DECIMALNUMBER":
+      return <NumberFieldInput {...props} />;
   }
 };

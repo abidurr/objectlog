@@ -62,7 +62,8 @@ type FieldType =
   | "DATETIME"
   | "SELECT"
   | "MULTISELECT"
-  | "ROUNDNUMBER";
+  | "ROUNDNUMBER"
+  | "DECIMALNUMBER";
 
 type ObjectField = {
   id?: string;
@@ -81,6 +82,7 @@ const FIELD_TYPES: FieldType[] = [
   "SELECT",
   "MULTISELECT",
   "ROUNDNUMBER",
+  "DECIMALNUMBER",
 ];
 
 type ObjectFieldsProps = {

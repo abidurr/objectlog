@@ -21,6 +21,7 @@ const VALUE_KEYS: Record<string, string> = {
   SELECT: "select_value",
   MULTISELECT: "multiselect_value",
   ROUNDNUMBER: "roundnumber_value",
+  DECIMALNUMBER: "decimalnumber_value",
 };
 
 const BackLink = styled(Link)`

@@ -35,7 +35,8 @@ const getInitialValues = (fields: RecordFieldDefinition[]) =>
       field.id,
       field.fieldType === "MULTISELECT"
         ? []
-        : field.fieldType === "ROUNDNUMBER"
+        : field.fieldType === "ROUNDNUMBER" ||
+            field.fieldType === "DECIMALNUMBER"
           ? null
           : "",
     ]),
@@ -86,6 +87,8 @@ const RecordForm = ({ objectId, fields }: RecordFormProps) => {
           return field.options.slice(0, 2).join(";");
         case "ROUNDNUMBER":
           return "1";
+        case "DECIMALNUMBER":
+          return "1.5";
       }
     });
     downloadCsv(

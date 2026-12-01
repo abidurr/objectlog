@@ -131,7 +131,8 @@ const RecentRecordsTable = ({
               renderHeader(
                 `field:${field.id}`,
                 field.name,
-                field.fieldType === "ROUNDNUMBER",
+                field.fieldType === "ROUNDNUMBER" ||
+                  field.fieldType === "DECIMALNUMBER",
               ),
             )}
             {renderHeader("createdAt", "Created")}
@@ -154,9 +155,12 @@ const RecentRecordsTable = ({
                 <td
                   key={field.id}
                   className={
-                    field.fieldType === "ROUNDNUMBER"
+                    field.fieldType === "ROUNDNUMBER" ||
+                    field.fieldType === "DECIMALNUMBER"
                       ? "numeric-column"
-                      : undefined
+                      : field.fieldType === "LONGTEXT"
+                        ? "longtext-column"
+                        : undefined
                   }
                 >
                   {getComputedValue(record.fields, field.id)}

@@ -105,6 +105,11 @@ export const ObjectTable = styled.table`
     text-align: right;
   }
 
+  td.longtext-column {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   th.numeric-column button {
     justify-content: flex-end;
     text-align: right;

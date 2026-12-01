@@ -239,7 +239,8 @@ export async function updateObjectFields({
       | "DATETIME"
       | "SELECT"
       | "MULTISELECT"
-      | "ROUNDNUMBER";
+      | "ROUNDNUMBER"
+      | "DECIMALNUMBER";
     options?: string[];
     canEdit?: boolean;
     visible?: boolean;
@@ -339,7 +340,8 @@ type RecordFieldType =
   | "DATETIME"
   | "SELECT"
   | "MULTISELECT"
-  | "ROUNDNUMBER";
+  | "ROUNDNUMBER"
+  | "DECIMALNUMBER";
 
 type RecordFieldInputValue = string | string[] | number | null;
 
@@ -351,6 +353,7 @@ const RECORD_VALUE_KEYS: Record<RecordFieldType, string> = {
   SELECT: "select_value",
   MULTISELECT: "multiselect_value",
   ROUNDNUMBER: "roundnumber_value",
+  DECIMALNUMBER: "decimalnumber_value",
 };
 
 function normalizeRecordFieldValue(
@@ -384,7 +387,8 @@ function normalizeRecordFieldValue(
       }
       return value;
     }
-    case "ROUNDNUMBER": {
+    case "ROUNDNUMBER":
+    case "DECIMALNUMBER": {
       if (input === null || input === undefined || input === "") {
         return null;
       }
@@ -458,7 +462,8 @@ function validateImportedField(
           }
         : { value: values };
     }
-    case "ROUNDNUMBER": {
+    case "ROUNDNUMBER":
+    case "DECIMALNUMBER": {
       if (!value) {
         return { value: null };
       }
@@ -897,7 +902,7 @@ export async function updateRecord({
         storedValue === undefined
           ? fieldType === "MULTISELECT"
             ? []
-            : fieldType === "ROUNDNUMBER"
+            : fieldType === "ROUNDNUMBER" || fieldType === "DECIMALNUMBER"
               ? null
               : ""
           : storedValue;

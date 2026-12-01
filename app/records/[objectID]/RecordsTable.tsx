@@ -31,6 +31,7 @@ const VALUE_KEYS: Record<RecordFieldType, string> = {
   SELECT: "select_value",
   MULTISELECT: "multiselect_value",
   ROUNDNUMBER: "roundnumber_value",
+  DECIMALNUMBER: "decimalnumber_value",
 };
 
 const compactActionStyles = css<{
@@ -153,7 +154,10 @@ const getInitialValues = (
               : [],
           ];
         }
-        if (field.fieldType === "ROUNDNUMBER") {
+        if (
+          field.fieldType === "ROUNDNUMBER" ||
+          field.fieldType === "DECIMALNUMBER"
+        ) {
           return [field.id, typeof value === "number" ? value : null];
         }
         return [field.id, typeof value === "string" ? value : ""];
@@ -319,7 +323,8 @@ const RecordsTable = ({
                 renderHeader(
                   `field:${field.id}`,
                   field.name,
-                  field.fieldType === "ROUNDNUMBER",
+                  field.fieldType === "ROUNDNUMBER" ||
+                    field.fieldType === "DECIMALNUMBER",
                 ),
               )}
               <th scope="col">Actions</th>
@@ -345,9 +350,12 @@ const RecordsTable = ({
                       <td
                         key={field.id}
                         className={
-                          field.fieldType === "ROUNDNUMBER"
+                          field.fieldType === "ROUNDNUMBER" ||
+                          field.fieldType === "DECIMALNUMBER"
                             ? "numeric-column"
-                            : undefined
+                            : field.fieldType === "LONGTEXT"
+                              ? "longtext-column"
+                              : undefined
                         }
                       >
                         {formatValue(
