@@ -27,12 +27,15 @@ export const ObjectBox = styled.div`
   }
 `;
 
-export const ObjectTableContainer = styled(ObjectBox)`
+export const ObjectTableContainer = styled.div`
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
   padding: 12px;
+  border: 1px solid ${theme.PRIMARY_500};
+  border-radius: 12px;
+  background-color: ${theme.PRIMARY_800};
 `;
 
 export const ObjectTable = styled.table`

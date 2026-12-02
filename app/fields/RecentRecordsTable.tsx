@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import styled from "styled-components";
 import { FiArrowDown, FiArrowUp } from "react-icons/fi";
 import type { getObjectsWithRecentRecords } from "@/app/actions";
+import { theme } from "@/components/theme";
 import {
   ObjectTable,
   ObjectTableContainer,
@@ -14,6 +16,22 @@ type ObjectData = Awaited<
 type RecordItem = ObjectData["records"][number];
 type FieldItem = ObjectData["fields"][number];
 type SortColumn = "name" | "createdAt" | `field:${string}`;
+
+const LongTextValue = styled.div`
+  box-sizing: border-box;
+  min-width: 14rem;
+  max-width: 32rem;
+  max-height: 10rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+
+  &:focus-visible {
+    outline: 2px solid ${theme.DARK_COLOR_TEXT};
+    outline-offset: 2px;
+  }
+`;
 
 function getComputedValue(recordFields: RecordItem["fields"], fieldId: string) {
   if (
@@ -151,21 +169,36 @@ const RecentRecordsTable = ({
               <th scope="row" className="record-name-cell">
                 {record.name}
               </th>
-              {fields.map((field) => (
-                <td
-                  key={field.id}
-                  className={
-                    field.fieldType === "ROUNDNUMBER" ||
-                    field.fieldType === "DECIMALNUMBER"
-                      ? "numeric-column"
-                      : field.fieldType === "LONGTEXT"
-                        ? "longtext-column"
-                        : undefined
-                  }
-                >
-                  {getComputedValue(record.fields, field.id)}
-                </td>
-              ))}
+              {fields.map((field) => {
+                const value = getComputedValue(record.fields, field.id);
+                const isNumeric =
+                  field.fieldType === "ROUNDNUMBER" ||
+                  field.fieldType === "DECIMALNUMBER";
+
+                return (
+                  <td
+                    key={field.id}
+                    className={
+                      isNumeric
+                        ? "numeric-column"
+                        : field.fieldType === "LONGTEXT"
+                          ? "longtext-column"
+                          : undefined
+                    }
+                  >
+                    {field.fieldType === "LONGTEXT" ? (
+                      <LongTextValue
+                        tabIndex={0}
+                        aria-label={`${field.name} for ${record.name}`}
+                      >
+                        {value}
+                      </LongTextValue>
+                    ) : (
+                      value
+                    )}
+                  </td>
+                );
+              })}
               <td>{record.createdAt?.toLocaleString() ?? "-"}</td>
             </tr>
           ))}
