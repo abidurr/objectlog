@@ -254,6 +254,7 @@ export async function updateObjectFields({
       | "LONGTEXT"
       | "DATE"
       | "DATETIME"
+      | "DAYOFYEAR"
       | "SELECT"
       | "MULTISELECT"
       | "ROUNDNUMBER"
@@ -387,6 +388,7 @@ type RecordFieldType =
   | "LONGTEXT"
   | "DATE"
   | "DATETIME"
+  | "DAYOFYEAR"
   | "SELECT"
   | "MULTISELECT"
   | "ROUNDNUMBER"
@@ -399,6 +401,7 @@ const RECORD_VALUE_KEYS: Record<RecordFieldType, string> = {
   LONGTEXT: "longtext_value",
   DATE: "date_value",
   DATETIME: "datetime_value",
+  DAYOFYEAR: "dayofyear_value",
   SELECT: "select_value",
   MULTISELECT: "multiselect_value",
   ROUNDNUMBER: "roundnumber_value",
@@ -415,10 +418,14 @@ function normalizeRecordFieldValue(
     case "LONGTEXT":
     case "DATE":
     case "DATETIME":
+    case "DAYOFYEAR":
     case "SELECT": {
       const value = input ?? "";
       if (typeof value !== "string") {
         throw new Error("Invalid field value");
+      }
+      if (fieldType === "DAYOFYEAR" && value && !isValidDayOfYear(value)) {
+        throw new Error("Invalid month and day value");
       }
       if (fieldType === "SELECT" && value && !options.includes(value)) {
         throw new Error("Invalid select option");
@@ -468,6 +475,16 @@ function isValidDate(value: string) {
   );
 }
 
+function isValidDayOfYear(value: string) {
+  if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)) {
+    return false;
+  }
+  const date = new Date(`2000-${value}T00:00:00.000Z`);
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(5, 10) === value
+  );
+}
+
 function validateImportedField(
   field: { fieldType: RecordFieldType; options: string[] },
   rawValue: string,
@@ -482,6 +499,10 @@ function validateImportedField(
       return !value || isValidDate(value)
         ? { value }
         : { value, error: "must be a valid YYYY-MM-DD date" };
+    case "DAYOFYEAR":
+      return !value || isValidDayOfYear(value)
+        ? { value }
+        : { value, error: "must be a valid MM-DD month and day" };
     case "DATETIME": {
       if (!value) {
         return { value };
@@ -1222,14 +1243,16 @@ async function getViewMutationData(userId: string, input: ViewMutationInput) {
       field?.fieldType === "ROUNDNUMBER" ||
       field?.fieldType === "DECIMALNUMBER";
     const isDateField =
-      field?.fieldType === "DATE" || field?.fieldType === "DATETIME";
+      field?.fieldType === "DATE" ||
+      field?.fieldType === "DATETIME" ||
+      field?.fieldType === "DAYOFYEAR";
     const isValidField =
       input.viewType === "CALENDAR" ? isDateField : isNumericField;
 
     if (!field || !isValidField) {
       throw new Error(
         input.viewType === "CALENDAR"
-          ? "Calendar views require a date or datetime field"
+          ? "Calendar views require a date, datetime, or day-of-year field"
           : "Chart and graph views require a round or decimal number field",
       );
     }

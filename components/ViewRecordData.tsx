@@ -13,6 +13,7 @@ const VALUE_KEYS: Record<ViewFieldItem["fieldType"], string> = {
   LONGTEXT: "longtext_value",
   DATE: "date_value",
   DATETIME: "datetime_value",
+  DAYOFYEAR: "dayofyear_value",
   SELECT: "select_value",
   MULTISELECT: "multiselect_value",
   ROUNDNUMBER: "roundnumber_value",

@@ -208,7 +208,11 @@ const getEligibleFields = (fields: FieldItem[], viewType: ViewType) =>
       return field.fieldType === "SELECT" && field.canEdit && field.visible;
     }
     if (viewType === "CALENDAR") {
-      return field.fieldType === "DATE" || field.fieldType === "DATETIME";
+      return (
+        field.fieldType === "DATE" ||
+        field.fieldType === "DATETIME" ||
+        field.fieldType === "DAYOFYEAR"
+      );
     }
     if (viewType === "CHART") {
       return (
@@ -381,7 +385,7 @@ const ViewEditor = ({
         values.viewType === "KANBAN"
           ? "Select a Select field for the Kanban columns."
           : values.viewType === "CALENDAR"
-            ? "Select a date or datetime field."
+            ? "Select a date, datetime, or day-of-year field."
             : "Select a round or decimal number field.",
       );
       setMessage("");
@@ -609,7 +613,7 @@ const ViewEditor = ({
       ) : (
         <label>
           {values.viewType === "CALENDAR"
-            ? "Date or datetime field"
+            ? "Date, datetime, or day-of-year field"
             : "Round or decimal number field"}
           <StyledSelect
             value={values.fieldId}
@@ -631,7 +635,7 @@ const ViewEditor = ({
           {eligibleFields.length === 0 && (
             <small>
               {values.viewType === "CALENDAR"
-                ? "Add a date or datetime field to this object first."
+                ? "Add a date, datetime, or day-of-year field to this object first."
                 : "Add a round or decimal number field to this object first."}
             </small>
           )}

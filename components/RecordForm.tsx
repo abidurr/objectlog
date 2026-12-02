@@ -81,6 +81,8 @@ const RecordForm = ({ objectId, fields }: RecordFormProps) => {
           return "2026-01-15";
         case "DATETIME":
           return "2026-01-15T12:00";
+        case "DAYOFYEAR":
+          return "01-15";
         case "SELECT":
           return field.options[0] ?? "";
         case "MULTISELECT":

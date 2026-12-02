@@ -13,7 +13,7 @@ import type {
   ViewRecordItem,
 } from "@/components/ViewRecordData";
 
-type RangeMode = "day" | "week" | "month";
+type RangeMode = "day" | "week" | "month" | "year";
 
 const CalendarLayout = styled.div`
   display: grid;
@@ -123,9 +123,29 @@ function getDateKey(date: Date) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-function parseRecordDate(value: unknown, fieldType: ViewFieldItem["fieldType"]) {
+function getMonthKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function parseRecordDate(
+  value: unknown,
+  fieldType: ViewFieldItem["fieldType"],
+  year: number,
+) {
   if (typeof value !== "string" || !value) {
     return null;
+  }
+
+  if (fieldType === "DAYOFYEAR") {
+    if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)) {
+      return null;
+    }
+    const date = new Date(
+      year,
+      Number(value.slice(0, 2)) - 1,
+      Number(value.slice(3, 5)),
+    );
+    return getDateKey(date).slice(5) === value ? date : null;
   }
 
   if (fieldType === "DATE") {
@@ -145,9 +165,10 @@ function parseRecordDate(value: unknown, fieldType: ViewFieldItem["fieldType"]) 
 }
 
 function getRecordDateLabel(date: Date, fieldType: ViewFieldItem["fieldType"]) {
-  return fieldType === "DATE"
-    ? date.toLocaleDateString()
-    : date.toLocaleString();
+  if (fieldType === "DAYOFYEAR") {
+    return date.toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  }
+  return fieldType === "DATE" ? date.toLocaleDateString() : date.toLocaleString();
 }
 
 function isInSelectedRange(date: Date, selectedDate: Date, range: RangeMode) {
@@ -159,6 +180,9 @@ function isInSelectedRange(date: Date, selectedDate: Date, range: RangeMode) {
       date.getFullYear() === selectedDate.getFullYear() &&
       date.getMonth() === selectedDate.getMonth()
     );
+  }
+  if (range === "year") {
+    return date.getFullYear() === selectedDate.getFullYear();
   }
 
   const weekStart = new Date(
@@ -185,6 +209,7 @@ export function CalendarView({
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [range, setRange] = useState<RangeMode>("month");
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
+  const selectedYear = selectedDate.getFullYear();
 
   const datedRecords = useMemo(
     () =>
@@ -192,19 +217,26 @@ export function CalendarView({
         const date = parseRecordDate(
           getViewRecordFieldValue(record, dateField),
           dateField.fieldType,
+          selectedYear,
         );
         return date ? [{ record, date, dateKey: getDateKey(date) }] : [];
       }),
-    [dateField, records],
+    [dateField, records, selectedYear],
   );
   const matchingRecords = datedRecords
     .filter(({ date }) => isInSelectedRange(date, selectedDate, range))
     .sort((first, second) => first.date.getTime() - second.date.getTime());
   const recordCountsByDate = new Map<string, number>();
+  const recordCountsByMonth = new Map<string, number>();
   for (const { dateKey } of datedRecords) {
+    const monthKey = dateKey.slice(0, 7);
     recordCountsByDate.set(
       dateKey,
       (recordCountsByDate.get(dateKey) ?? 0) + 1,
+    );
+    recordCountsByMonth.set(
+      monthKey,
+      (recordCountsByMonth.get(monthKey) ?? 0) + 1,
     );
   }
   const selectedRecord =
@@ -220,7 +252,7 @@ export function CalendarView({
       <section>
         <h2>{dateField.name}</h2>
         <RangeControls aria-label="Calendar display range">
-          {(["day", "week", "month"] as const).map((rangeOption) => (
+          {(["day", "week", "month", "year"] as const).map((rangeOption) => (
             <RangeButton
               key={rangeOption}
               type="button"
@@ -235,6 +267,18 @@ export function CalendarView({
         <CalendarPanel>
           <Calendar
             value={selectedDate}
+            view={range === "year" ? "year" : "month"}
+            maxDetail="year"
+            minDetail="month"
+            onActiveStartDateChange={({ activeStartDate }) => {
+              if (range === "year" && activeStartDate) {
+                setSelectedDate(activeStartDate);
+              }
+            }}
+            onClickMonth={(date) => {
+              setSelectedDate(date);
+              changeRange("month");
+            }}
             onClickDay={(date) => {
               setSelectedDate(date);
               const dateKey = getDateKey(date);
@@ -243,10 +287,13 @@ export function CalendarView({
                   .id ?? null,
               );
             }}
-            maxDetail="month"
-            minDetail="month"
             tileContent={({ date, view }) => {
-              const count = view === "month" ? recordCountsByDate.get(getDateKey(date)) : 0;
+              const count =
+                view === "year"
+                  ? recordCountsByMonth.get(getMonthKey(date))
+                  : view === "month"
+                    ? recordCountsByDate.get(getDateKey(date))
+                    : 0;
               return count ? <CalendarTileCount>{count}</CalendarTileCount> : null;
             }}
           />
@@ -260,7 +307,9 @@ export function CalendarView({
                   month: "long",
                   year: "numeric",
                 })
-              : "the selected week"}
+              : range === "year"
+                ? selectedDate.getFullYear()
+                : "the selected week"}
         </h3>
         {matchingRecords.length === 0 ? (
           <p>No records in this range.</p>
@@ -275,9 +324,11 @@ export function CalendarView({
               >
                 <span>{record.name}</span>
                 <span>
-                  {formatViewRecordValue(
-                    getViewRecordFieldValue(record, dateField),
-                  ) || getRecordDateLabel(date, dateField.fieldType)}
+                  {dateField.fieldType === "DAYOFYEAR"
+                    ? getRecordDateLabel(date, dateField.fieldType)
+                    : formatViewRecordValue(
+                        getViewRecordFieldValue(record, dateField),
+                      ) || getRecordDateLabel(date, dateField.fieldType)}
                 </span>
               </RecordButton>
             ))}

@@ -170,7 +170,9 @@ async function ViewContent({ id }: { id: string }) {
           </>
         ) : view.viewType === "CALENDAR" ? (
           viewField &&
-          (viewField.fieldType === "DATE" || viewField.fieldType === "DATETIME") ? (
+          (viewField.fieldType === "DATE" ||
+            viewField.fieldType === "DATETIME" ||
+            viewField.fieldType === "DAYOFYEAR") ? (
             <CalendarView
               records={records}
               fields={objectFields}

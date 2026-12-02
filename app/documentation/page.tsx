@@ -29,8 +29,10 @@ export default function Documentation() {
                 A bar Chart based on a round or decimal number field.
               </li>
               <li>
-                A Calendar based on a date or datetime field, filtered by day,
-                week, or month.
+                A Calendar based on a date, datetime, or day-of-year field,
+                filtered by day, week, month, or year. Day-of-year fields store
+                a recurring month and day without a year, for dates such as
+                birthdays.
               </li>
             </ul>
           </li>

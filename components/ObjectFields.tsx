@@ -60,6 +60,7 @@ type FieldType =
   | "LONGTEXT"
   | "DATE"
   | "DATETIME"
+  | "DAYOFYEAR"
   | "SELECT"
   | "MULTISELECT"
   | "ROUNDNUMBER"
@@ -79,6 +80,7 @@ const FIELD_TYPES: FieldType[] = [
   "LONGTEXT",
   "DATE",
   "DATETIME",
+  "DAYOFYEAR",
   "SELECT",
   "MULTISELECT",
   "ROUNDNUMBER",

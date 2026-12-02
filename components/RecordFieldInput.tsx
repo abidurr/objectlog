@@ -8,6 +8,7 @@ export type RecordFieldType =
   | "LONGTEXT"
   | "DATE"
   | "DATETIME"
+  | "DAYOFYEAR"
   | "SELECT"
   | "MULTISELECT"
   | "ROUNDNUMBER"
@@ -115,6 +116,23 @@ export const DateTimeFieldInput = ({
   </FieldLabel>
 );
 
+export const DayOfYearFieldInput = ({
+  field,
+  value,
+  onChange,
+}: FieldInputProps) => (
+  <FieldLabel>
+    {field.name}
+    <StyledInput
+      type="date"
+      value={typeof value === "string" && value ? `2000-${value}` : ""}
+      disabled={!field.canEdit}
+      onChange={(event) => onChange(event.target.value.slice(5))}
+    />
+    <small>Only the month and day are saved.</small>
+  </FieldLabel>
+);
+
 export const SelectFieldInput = ({
   field,
   value,
@@ -201,6 +219,8 @@ export const RecordFieldInput = (props: FieldInputProps) => {
       return <DateFieldInput {...props} />;
     case "DATETIME":
       return <DateTimeFieldInput {...props} />;
+    case "DAYOFYEAR":
+      return <DayOfYearFieldInput {...props} />;
     case "SELECT":
       return <SelectFieldInput {...props} />;
     case "MULTISELECT":
