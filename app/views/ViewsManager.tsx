@@ -4,11 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styled from "styled-components";
-import {
-  createView,
-  deleteView,
-  updateView,
-} from "@/app/actions";
+import { createView, deleteView, updateView } from "@/app/actions";
 import type {
   getObjectsWithViews,
   ViewMutationInput,
@@ -26,12 +22,7 @@ type ObjectItem = Objects[number];
 type ViewItem = ObjectItem["views"][number];
 type FieldItem = ObjectItem["fields"][number];
 
-const VIEW_TYPES: ViewType[] = [
-  "TABLE",
-  "KANBAN",
-  "CHART",
-  "CALENDAR",
-];
+const VIEW_TYPES: ViewType[] = ["TABLE", "KANBAN", "CHART", "CALENDAR"];
 
 const ViewGroups = styled.div`
   display: grid;
@@ -203,8 +194,9 @@ const getConfiguredCardOrder = (config: unknown) => {
 
 const getConfiguredFieldId = (view: ViewItem) => {
   const configFieldId = getConfigRecord(view.config).fieldId;
-  return view.fieldId ??
-    (typeof configFieldId === "string" ? configFieldId : "");
+  return (
+    view.fieldId ?? (typeof configFieldId === "string" ? configFieldId : "")
+  );
 };
 
 const hasConfiguredFields = (viewType: ViewType) =>
@@ -213,19 +205,14 @@ const hasConfiguredFields = (viewType: ViewType) =>
 const getEligibleFields = (fields: FieldItem[], viewType: ViewType) =>
   fields.filter((field) => {
     if (viewType === "KANBAN") {
-      return (
-        field.fieldType === "SELECT" &&
-        field.canEdit &&
-        field.visible
-      );
+      return field.fieldType === "SELECT" && field.canEdit && field.visible;
     }
     if (viewType === "CALENDAR") {
       return field.fieldType === "DATE" || field.fieldType === "DATETIME";
     }
     if (viewType === "CHART") {
       return (
-        field.fieldType === "ROUNDNUMBER" ||
-        field.fieldType === "DECIMALNUMBER"
+        field.fieldType === "ROUNDNUMBER" || field.fieldType === "DECIMALNUMBER"
       );
     }
     return true;
@@ -253,20 +240,23 @@ const ViewCard = ({
     configuredFields.map((field) => field.name).join(", ") ||
     "—";
   const config = getConfigRecord(view.config);
-  const configLabel = view.viewType === "KANBAN"
-    ? `Cards: ${
-        configuredFields.map((field) => field.name).join(", ") || "No fields"
-      }; Columns: ${
-        getConfiguredColumnOrder(view.config).join(", ") || "No columns"
-      }`
-    : view.viewType === "TABLE"
-    ? configuredFields.length > 0
-      ? configuredFields
-          .map((field, index) => `${index + 1}. ${field.name}`)
-          .join(", ")
-      : "No fields selected"
-    : view.field?.name ||
-      (typeof config.fieldId === "string" ? config.fieldId : "No field selected");
+  const configLabel =
+    view.viewType === "KANBAN"
+      ? `Cards: ${
+          configuredFields.map((field) => field.name).join(", ") || "No fields"
+        }; Columns: ${
+          getConfiguredColumnOrder(view.config).join(", ") || "No columns"
+        }`
+      : view.viewType === "TABLE"
+        ? configuredFields.length > 0
+          ? configuredFields
+              .map((field, index) => `${index + 1}. ${field.name}`)
+              .join(", ")
+          : "No fields selected"
+        : view.field?.name ||
+          (typeof config.fieldId === "string"
+            ? config.fieldId
+            : "No field selected");
 
   const removeView = async () => {
     setIsDeleting(true);
@@ -289,7 +279,9 @@ const ViewCard = ({
   return (
     <ViewBox>
       <h3>
-        <ViewLink href={`/view/${view.id}`}>{view.name || "Untitled view"}</ViewLink>
+        <ViewLink href={`/view/${view.id}`}>
+          {view.name || "Untitled view"}
+        </ViewLink>
       </h3>
       <ViewDetails>
         <dt>Type</dt>
@@ -638,9 +630,9 @@ const ViewEditor = ({
           </StyledSelect>
           {eligibleFields.length === 0 && (
             <small>
-                {values.viewType === "CALENDAR"
-                  ? "Add a date or datetime field to this object first."
-                  : "Add a round or decimal number field to this object first."}
+              {values.viewType === "CALENDAR"
+                ? "Add a date or datetime field to this object first."
+                : "Add a round or decimal number field to this object first."}
             </small>
           )}
         </label>
@@ -655,11 +647,7 @@ const ViewEditor = ({
           {isSaving ? "Saving..." : view ? "Save changes" : "Create view"}
         </StyledButton>
         {onCancel && (
-          <StyledButton
-            type="button"
-            onClick={onCancel}
-            disabled={isSaving}
-          >
+          <StyledButton type="button" onClick={onCancel} disabled={isSaving}>
             Cancel
           </StyledButton>
         )}
@@ -710,7 +698,9 @@ const ViewsManager = ({ objects }: { objects: Objects }) => {
         <p>No views yet.</p>
       )}
 
-      <ObjectBox style={{ boxSizing: "border-box", width: "100%" }}>
+      <ObjectBox
+        style={{ boxSizing: "border-box", width: "100%", marginTop: "24px" }}
+      >
         {objects.length === 0 ? (
           <>
             <h2>Create a view</h2>
