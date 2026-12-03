@@ -457,8 +457,8 @@ export function CalendarView({
               value={selectedDate}
               activeStartDate={selectedDate}
               view={range === "year" ? "year" : "month"}
-              maxDetail="year"
-              minDetail="month"
+              maxDetail="month"
+              minDetail="year"
               onActiveStartDateChange={({ activeStartDate }) => {
                 if (activeStartDate) {
                   setSelectedDate(activeStartDate);
