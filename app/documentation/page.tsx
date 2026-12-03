@@ -30,9 +30,9 @@ export default function Documentation() {
               </li>
               <li>
                 A Calendar based on a date, datetime, or day-of-year field,
-                filtered by day, week, month, or year. Day-of-year fields store
-                a recurring month and day without a year, for dates such as
-                birthdays.
+                displayed by day, week, month, or year, with records for the
+                selected range. Day-of-year fields store a recurring month and
+                day without a year, for dates such as birthdays.
               </li>
             </ul>
           </li>

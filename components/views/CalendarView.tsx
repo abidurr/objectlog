@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Calendar from "react-calendar";
+import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import styled from "styled-components";
 import {
   formatViewRecordValue,
@@ -67,6 +68,82 @@ const CalendarPanel = styled.div`
   }
 `;
 
+const PeriodCalendar = styled.div`
+  display: grid;
+  gap: 16px;
+  min-height: 220px;
+  align-content: start;
+  padding: 16px;
+  border: 1px solid #d5ddd7;
+  border-radius: 10px;
+  background: white;
+  color: #17231d;
+`;
+
+const PeriodNavigation = styled.div`
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  gap: 8px;
+  align-items: center;
+  text-align: center;
+`;
+
+const PeriodNavigationButton = styled.button`
+  min-height: 36px;
+  border: 1px solid #d5ddd7;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: #dce9df;
+  }
+`;
+
+const DayDisplay = styled.div`
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 8px;
+  background: #f3f6f2;
+
+  strong {
+    color: #347346;
+    font-size: 3rem;
+    line-height: 1;
+  }
+`;
+
+const WeekGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+
+  @media (max-width: 480px) {
+    gap: 4px;
+  }
+`;
+
+const WeekDayButton = styled.button<{ $active: boolean }>`
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 4px;
+  border: 1px solid ${({ $active }) => ($active ? "#347346" : "#d5ddd7")};
+  border-radius: 6px;
+  background: ${({ $active }) => ($active ? "#e8f1e9" : "white")};
+  color: inherit;
+  cursor: pointer;
+
+  strong {
+    font-size: 1.25rem;
+  }
+`;
+
 const RangeControls = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -127,6 +204,12 @@ function getMonthKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function getWeekStart(date: Date) {
+  const weekStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+  return weekStart;
+}
+
 function parseRecordDate(
   value: unknown,
   fieldType: ViewFieldItem["fieldType"],
@@ -185,12 +268,7 @@ function isInSelectedRange(date: Date, selectedDate: Date, range: RangeMode) {
     return date.getFullYear() === selectedDate.getFullYear();
   }
 
-  const weekStart = new Date(
-    selectedDate.getFullYear(),
-    selectedDate.getMonth(),
-    selectedDate.getDate(),
-  );
-  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+  const weekStart = getWeekStart(selectedDate);
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekEnd.getDate() + 6);
   const dateKey = getDateKey(date);
@@ -210,6 +288,12 @@ export function CalendarView({
   const [range, setRange] = useState<RangeMode>("month");
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
   const selectedYear = selectedDate.getFullYear();
+  const selectedWeekStart = getWeekStart(selectedDate);
+  const selectedWeekDates = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(selectedWeekStart);
+    date.setDate(date.getDate() + index);
+    return date;
+  });
 
   const datedRecords = useMemo(
     () =>
@@ -247,6 +331,42 @@ export function CalendarView({
     setSelectedRecordId(null);
   };
 
+  const selectDate = (date: Date) => {
+    setSelectedDate(date);
+    setSelectedRecordId(
+      datedRecords.find((entry) => entry.dateKey === getDateKey(date))?.record
+        .id ?? null,
+    );
+  };
+
+  const moveSelectedDate = (amount: number) => {
+    const nextDate = new Date(selectedDate);
+    nextDate.setDate(
+      nextDate.getDate() + amount * (range === "week" ? 7 : 1),
+    );
+    setSelectedDate(nextDate);
+    setSelectedRecordId(null);
+  };
+
+  const periodTitle =
+    range === "day"
+      ? selectedDate.toLocaleDateString(undefined, {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        })
+      : `${selectedWeekStart.toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+        })} to ${selectedWeekDates[6].toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })}`;
+  const selectedDateRecordCount =
+    recordCountsByDate.get(getDateKey(selectedDate)) ?? 0;
+
   return (
     <CalendarLayout>
       <section>
@@ -264,40 +384,104 @@ export function CalendarView({
             </RangeButton>
           ))}
         </RangeControls>
-        <CalendarPanel>
-          <Calendar
-            value={selectedDate}
-            view={range === "year" ? "year" : "month"}
-            maxDetail="year"
-            minDetail="month"
-            onActiveStartDateChange={({ activeStartDate }) => {
-              if (range === "year" && activeStartDate) {
-                setSelectedDate(activeStartDate);
-              }
-            }}
-            onClickMonth={(date) => {
-              setSelectedDate(date);
-              changeRange("month");
-            }}
-            onClickDay={(date) => {
-              setSelectedDate(date);
-              const dateKey = getDateKey(date);
-              setSelectedRecordId(
-                datedRecords.find((entry) => entry.dateKey === dateKey)?.record
-                  .id ?? null,
-              );
-            }}
-            tileContent={({ date, view }) => {
-              const count =
-                view === "year"
-                  ? recordCountsByMonth.get(getMonthKey(date))
-                  : view === "month"
-                    ? recordCountsByDate.get(getDateKey(date))
-                    : 0;
-              return count ? <CalendarTileCount>{count}</CalendarTileCount> : null;
-            }}
-          />
-        </CalendarPanel>
+        {range === "day" || range === "week" ? (
+          <PeriodCalendar>
+            <PeriodNavigation>
+              <PeriodNavigationButton
+                type="button"
+                aria-label={`Previous ${range}`}
+                onClick={() => moveSelectedDate(-1)}
+              >
+                <FiChevronLeft aria-hidden="true" />
+              </PeriodNavigationButton>
+              <strong>{periodTitle}</strong>
+              <PeriodNavigationButton
+                type="button"
+                aria-label={`Next ${range}`}
+                onClick={() => moveSelectedDate(1)}
+              >
+                <FiChevronRight aria-hidden="true" />
+              </PeriodNavigationButton>
+            </PeriodNavigation>
+            {range === "day" ? (
+              <DayDisplay>
+                <strong>{selectedDate.getDate()}</strong>
+                <span>
+                  {selectedDate.toLocaleDateString(undefined, {
+                    weekday: "long",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </span>
+                <CalendarTileCount>
+                  {selectedDateRecordCount}{" "}
+                  {selectedDateRecordCount === 1 ? "record" : "records"}
+                </CalendarTileCount>
+              </DayDisplay>
+            ) : (
+              <WeekGrid>
+                {selectedWeekDates.map((date) => {
+                  const dateKey = getDateKey(date);
+                  return (
+                    <WeekDayButton
+                      key={dateKey}
+                      type="button"
+                      $active={dateKey === getDateKey(selectedDate)}
+                      aria-pressed={dateKey === getDateKey(selectedDate)}
+                      aria-label={date.toLocaleDateString(undefined, {
+                        weekday: "long",
+                        month: "long",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                      onClick={() => selectDate(date)}
+                    >
+                      <span>
+                        {date.toLocaleDateString(undefined, {
+                          weekday: "short",
+                        })}
+                      </span>
+                      <strong>{date.getDate()}</strong>
+                      <CalendarTileCount>
+                        {recordCountsByDate.get(dateKey) ?? 0}
+                      </CalendarTileCount>
+                    </WeekDayButton>
+                  );
+                })}
+              </WeekGrid>
+            )}
+          </PeriodCalendar>
+        ) : (
+          <CalendarPanel>
+            <Calendar
+              value={selectedDate}
+              activeStartDate={selectedDate}
+              view={range === "year" ? "year" : "month"}
+              maxDetail="year"
+              minDetail="month"
+              onActiveStartDateChange={({ activeStartDate }) => {
+                if (activeStartDate) {
+                  setSelectedDate(activeStartDate);
+                  setSelectedRecordId(null);
+                }
+              }}
+              onClickMonth={(date) => {
+                setSelectedDate(date);
+                changeRange("month");
+              }}
+              onClickDay={selectDate}
+              tileContent={({ date, view }) => {
+                const count =
+                  view === "year"
+                    ? recordCountsByMonth.get(getMonthKey(date))
+                    : view === "month"
+                      ? recordCountsByDate.get(getDateKey(date))
+                      : 0;
+                return count ? <CalendarTileCount>{count}</CalendarTileCount> : null;
+              }}
+            />
+          </CalendarPanel>
+        )}
         <h3>
           Records for{" "}
           {range === "day"
