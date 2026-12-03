@@ -475,9 +475,12 @@ export function CalendarView({
               value={selectedDate}
               activeStartDate={calendarActiveStartDate}
               view={calendarView}
-              maxDetail={calendarView}
-              minDetail={calendarView}
-              onActiveStartDateChange={({ activeStartDate }) => {
+              maxDetail="month"
+              minDetail={calendarView === "year" ? "year" : "month"}
+              onActiveStartDateChange={({ action, activeStartDate }) => {
+                if (action === "drillDown") {
+                  return;
+                }
                 if (activeStartDate) {
                   setSelectedDate(activeStartDate);
                   setSelectedMonthInYear(null);
