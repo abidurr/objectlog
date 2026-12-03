@@ -53,7 +53,7 @@ const CalendarPanel = styled.div`
   .react-calendar__tile--active:enabled:hover,
   .react-calendar__tile--active:enabled:focus {
     background: #347346;
-    color: white;
+    color: #17231d;
   }
 
   .react-calendar__tile--now {
