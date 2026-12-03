@@ -205,7 +205,11 @@ function getMonthKey(date: Date) {
 }
 
 function getWeekStart(date: Date) {
-  const weekStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const weekStart = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  );
   weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
   return weekStart;
 }
@@ -249,9 +253,14 @@ function parseRecordDate(
 
 function getRecordDateLabel(date: Date, fieldType: ViewFieldItem["fieldType"]) {
   if (fieldType === "DAYOFYEAR") {
-    return date.toLocaleDateString(undefined, { month: "long", day: "numeric" });
+    return date.toLocaleDateString(undefined, {
+      month: "long",
+      day: "numeric",
+    });
   }
-  return fieldType === "DATE" ? date.toLocaleDateString() : date.toLocaleString();
+  return fieldType === "DATE"
+    ? date.toLocaleDateString()
+    : date.toLocaleString();
 }
 
 function isInSelectedRange(date: Date, selectedDate: Date, range: RangeMode) {
@@ -286,6 +295,9 @@ export function CalendarView({
 }) {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [range, setRange] = useState<RangeMode>("month");
+  const [selectedMonthInYear, setSelectedMonthInYear] = useState<number | null>(
+    null,
+  );
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
   const selectedYear = selectedDate.getFullYear();
   const selectedWeekStart = getWeekStart(selectedDate);
@@ -308,16 +320,18 @@ export function CalendarView({
     [dateField, records, selectedYear],
   );
   const matchingRecords = datedRecords
-    .filter(({ date }) => isInSelectedRange(date, selectedDate, range))
+    .filter(({ date }) =>
+      range === "year" && selectedMonthInYear !== null
+        ? date.getFullYear() === selectedYear &&
+          date.getMonth() === selectedMonthInYear
+        : isInSelectedRange(date, selectedDate, range),
+    )
     .sort((first, second) => first.date.getTime() - second.date.getTime());
   const recordCountsByDate = new Map<string, number>();
   const recordCountsByMonth = new Map<string, number>();
   for (const { dateKey } of datedRecords) {
     const monthKey = dateKey.slice(0, 7);
-    recordCountsByDate.set(
-      dateKey,
-      (recordCountsByDate.get(dateKey) ?? 0) + 1,
-    );
+    recordCountsByDate.set(dateKey, (recordCountsByDate.get(dateKey) ?? 0) + 1);
     recordCountsByMonth.set(
       monthKey,
       (recordCountsByMonth.get(monthKey) ?? 0) + 1,
@@ -328,6 +342,7 @@ export function CalendarView({
 
   const changeRange = (nextRange: RangeMode) => {
     setRange(nextRange);
+    setSelectedMonthInYear(null);
     setSelectedRecordId(null);
   };
 
@@ -341,9 +356,7 @@ export function CalendarView({
 
   const moveSelectedDate = (amount: number) => {
     const nextDate = new Date(selectedDate);
-    nextDate.setDate(
-      nextDate.getDate() + amount * (range === "week" ? 7 : 1),
-    );
+    nextDate.setDate(nextDate.getDate() + amount * (range === "week" ? 7 : 1));
     setSelectedDate(nextDate);
     setSelectedRecordId(null);
   };
@@ -366,6 +379,11 @@ export function CalendarView({
         })}`;
   const selectedDateRecordCount =
     recordCountsByDate.get(getDateKey(selectedDate)) ?? 0;
+  const calendarView = range === "year" ? "year" : "month";
+  const calendarActiveStartDate =
+    calendarView === "year"
+      ? new Date(selectedYear, 0, 1)
+      : new Date(selectedYear, selectedDate.getMonth(), 1);
 
   return (
     <CalendarLayout>
@@ -455,19 +473,21 @@ export function CalendarView({
           <CalendarPanel>
             <Calendar
               value={selectedDate}
-              activeStartDate={selectedDate}
-              view={range === "year" ? "year" : "month"}
-              maxDetail="month"
-              minDetail="year"
+              activeStartDate={calendarActiveStartDate}
+              view={calendarView}
+              maxDetail={calendarView}
+              minDetail={calendarView}
               onActiveStartDateChange={({ activeStartDate }) => {
                 if (activeStartDate) {
                   setSelectedDate(activeStartDate);
+                  setSelectedMonthInYear(null);
                   setSelectedRecordId(null);
                 }
               }}
               onClickMonth={(date) => {
                 setSelectedDate(date);
-                changeRange("month");
+                setSelectedMonthInYear(date.getMonth());
+                setSelectedRecordId(null);
               }}
               onClickDay={selectDate}
               tileContent={({ date, view }) => {
@@ -477,7 +497,9 @@ export function CalendarView({
                     : view === "month"
                       ? recordCountsByDate.get(getDateKey(date))
                       : 0;
-                return count ? <CalendarTileCount>{count}</CalendarTileCount> : null;
+                return count ? (
+                  <CalendarTileCount>{count}</CalendarTileCount>
+                ) : null;
               }}
             />
           </CalendarPanel>
@@ -492,7 +514,12 @@ export function CalendarView({
                   year: "numeric",
                 })
               : range === "year"
-                ? selectedDate.getFullYear()
+                ? selectedMonthInYear === null
+                  ? selectedDate.getFullYear()
+                  : selectedDate.toLocaleDateString(undefined, {
+                      month: "long",
+                      year: "numeric",
+                    })
                 : "the selected week"}
         </h3>
         {matchingRecords.length === 0 ? (
