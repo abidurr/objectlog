@@ -56,6 +56,10 @@ const CalendarPanel = styled.div`
     color: #17231d;
   }
 
+  .react-calendar__tile--hasActive {
+    color: #17231d;
+  }
+
   .react-calendar__tile--now {
     background: #e8f1e9;
   }
