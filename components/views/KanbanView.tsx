@@ -14,6 +14,7 @@ import {
   formatViewRecordValue,
   getViewRecordFieldValue,
 } from "@/components/ViewRecordData";
+import { theme } from "@/components/theme";
 import type {
   ViewFieldItem,
   ViewRecordItem,
@@ -43,9 +44,11 @@ const BoardColumn = styled.section<{ $isDragging: boolean }>`
   flex: 0 0 300px;
   min-height: 280px;
   padding: 12px;
-  border: 1px solid #cbd4ce;
+  border: 1px solid ${theme.PRIMARY_400};
   border-radius: 10px;
-  background: ${({ $isDragging }) => ($isDragging ? "#e5f1e8" : "#eef2ef")};
+  background: ${({ $isDragging }) =>
+    $isDragging ? theme.PRIMARY_300 : theme.PRIMARY_200};
+  color: ${theme.BLACK_TEXT_COLOR};
 `;
 
 const ColumnHeader = styled.div`
@@ -56,9 +59,15 @@ const ColumnHeader = styled.div`
   margin-bottom: 12px;
   padding: 8px;
   border-radius: 6px;
-  background: #dce5df;
+  background: ${theme.PRIMARY_500};
   cursor: grab;
   touch-action: none;
+  color: ${theme.BLACK_TEXT_COLOR};
+
+  &:focus-visible {
+    outline: 3px solid ${theme.DARK_COLOR_TEXT};
+    outline-offset: 2px;
+  }
 
   h3 {
     margin: 0;
@@ -70,16 +79,24 @@ const Cards = styled.div`
   align-content: start;
   gap: 10px;
   min-height: 220px;
+  border-radius: 6px;
 `;
 
 const BoardCard = styled.article<{ $isDragging: boolean }>`
   padding: 12px;
-  border: 1px solid #d5ddd7;
+  border: 1px solid ${theme.PRIMARY_400};
   border-radius: 8px;
-  background: ${({ $isDragging }) => ($isDragging ? "#fff8db" : "white")};
+  background: ${({ $isDragging }) =>
+    $isDragging ? theme.PRIMARY_700 : theme.PRIMARY_800};
   box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
   cursor: grab;
   touch-action: none;
+  color: ${theme.BLACK_TEXT_COLOR};
+
+  &:focus-visible {
+    outline: 3px solid ${theme.DARK_COLOR_TEXT};
+    outline-offset: 2px;
+  }
 
   h4 {
     margin: 0 0 8px;
@@ -307,7 +324,7 @@ export function KanbanView({
                               {...cardsProvided.droppableProps}
                               style={{
                                 background: cardsSnapshot.isDraggingOver
-                                  ? "#e3ece5"
+                                  ? theme.PRIMARY_300
                                   : undefined,
                               }}
                             >
