@@ -43,6 +43,7 @@ const ViewBox = styled(ObjectBox)<{ $objectColor?: string | null }>`
   width: 100%;
   min-width: 0;
   height: 100%;
+  cursor: pointer;
   margin: 0;
   border-color: rgba(0, 0, 102, 0.16);
   background-color: ${(p) =>
@@ -320,12 +321,13 @@ const ViewCard = ({
   };
 
   return (
-    <ViewBox $objectColor={object.color}>
+    <ViewBox
+      $objectColor={object.color}
+      onClick={() => router.push(`/view/${view.id}`)}
+    >
       <ViewTitle>
         <ViewTypeIcon aria-hidden="true" />
-        <ViewLink href={`/view/${view.id}`}>
-          {view.name || "Untitled view"}
-        </ViewLink>
+        <h3>{view.name || "Untitled view"}</h3>
       </ViewTitle>
       <ViewDetails>
         <dt>Type</dt>
@@ -339,16 +341,23 @@ const ViewCard = ({
       </ViewDetails>
       <ActionRow>
         <StyledButton
+          style={{ height: "54px", marginBottom: "12px" }}
           $btnclr="blue"
           onClick={() => router.push(`/view/${view.id}`)}
         >
           View
         </StyledButton>
-        <StyledButton type="button" onClick={onEdit} disabled={isDeleting}>
+        <StyledButton
+          style={{ height: "54px", marginBottom: "12px" }}
+          type="button"
+          onClick={onEdit}
+          disabled={isDeleting}
+        >
           Edit
         </StyledButton>
         {!confirmingDelete ? (
           <StyledButton
+            style={{ height: "54px", marginBottom: "12px" }}
             type="button"
             $btnclr="red"
             onClick={() => setConfirmingDelete(true)}
@@ -721,7 +730,7 @@ const ViewsManager = ({ objects }: { objects: Objects }) => {
               <ViewGrid>
                 {object.views.map((view) =>
                   editingViewId === view.id ? (
-                    <ViewBox key={view.id} $objectColor={object.color}>
+                    <ViewBox key={view.id} $ßobjectColor={object.color}>
                       <ViewEditor
                         objects={objects}
                         view={view}
@@ -747,7 +756,7 @@ const ViewsManager = ({ objects }: { objects: Objects }) => {
       )}
 
       <ObjectBox
-        style={{ boxSizing: "border-box", width: "100%", marginTop: "24px" }}
+        style={{ boxSizing: "border-box", width: "100%", marginTop: "48px" }}
       >
         {objects.length === 0 ? (
           <>
