@@ -339,7 +339,6 @@ const ViewCard = ({
       </ViewDetails>
       <ActionRow>
         <StyledButton
-          type="button"
           $btnclr="blue"
           onClick={() => router.push(`/view/${view.id}`)}
         >
@@ -361,14 +360,12 @@ const ViewCard = ({
           <>
             <span>Delete this view?</span>
             <StyledButton
-              type="button"
               onClick={() => setConfirmingDelete(false)}
               disabled={isDeleting}
             >
               Cancel
             </StyledButton>
             <StyledButton
-              type="button"
               $btnclr="red"
               onClick={removeView}
               disabled={isDeleting}
