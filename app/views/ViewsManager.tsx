@@ -4,12 +4,14 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styled from "styled-components";
+import { FiBarChart2, FiCalendar, FiColumns, FiTable } from "react-icons/fi";
 import { createView, deleteView, updateView } from "@/app/actions";
 import type {
   getObjectsWithViews,
   ViewMutationInput,
   ViewType,
 } from "@/app/actions";
+import { getBackgroundForColor, theme } from "@/components/theme";
 import {
   ObjectBox,
   StyledButton,
@@ -31,17 +33,37 @@ const ViewGroups = styled.div`
 
 const ViewGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 16px;
 `;
 
-const ViewBox = styled(ObjectBox)`
+const ViewBox = styled(ObjectBox)<{ $objectColor?: string | null }>`
   position: relative;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
   height: 100%;
   margin: 0;
+  border-color: rgba(0, 0, 102, 0.16);
+  background-color: ${(p) =>
+    p.$objectColor
+      ? getBackgroundForColor(p.$objectColor.toLowerCase(), 0.72)
+      : `color-mix(in srgb, ${theme.PRIMARY_800} 72%, transparent)`};
+  box-shadow: ${theme.BOX_SHADOW.ELEVATION_2};
+  backdrop-filter: blur(10px);
+  transition:
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+
+  &:hover {
+    background-color: ${(p) =>
+      p.$objectColor
+        ? getBackgroundForColor(p.$objectColor.toLowerCase(), 0.84)
+        : `color-mix(in srgb, ${theme.PRIMARY_800} 84%, transparent)`};
+    box-shadow: ${theme.BOX_SHADOW.ELEVATION_3};
+    transform: translateY(-2px);
+  }
 `;
 
 const ViewLink = styled(Link)`
@@ -63,6 +85,17 @@ const ViewLink = styled(Link)`
     border-radius: 12px;
     outline: 2px solid currentColor;
     outline-offset: 3px;
+  }
+`;
+
+const ViewTitle = styled.h3`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  svg {
+    flex: none;
+    color: inherit;
   }
 `;
 
@@ -146,7 +179,7 @@ const ActionRow = styled.div`
   gap: 8px;
   margin-top: 12px;
 
-  button {
+  > * {
     margin: 0;
   }
 `;
@@ -261,6 +294,12 @@ const ViewCard = ({
           (typeof config.fieldId === "string"
             ? config.fieldId
             : "No field selected");
+  const ViewTypeIcon = {
+    TABLE: FiTable,
+    KANBAN: FiColumns,
+    CHART: FiBarChart2,
+    CALENDAR: FiCalendar,
+  }[view.viewType];
 
   const removeView = async () => {
     setIsDeleting(true);
@@ -281,12 +320,13 @@ const ViewCard = ({
   };
 
   return (
-    <ViewBox>
-      <h3>
+    <ViewBox $objectColor={object.color}>
+      <ViewTitle>
+        <ViewTypeIcon aria-hidden="true" />
         <ViewLink href={`/view/${view.id}`}>
           {view.name || "Untitled view"}
         </ViewLink>
-      </h3>
+      </ViewTitle>
       <ViewDetails>
         <dt>Type</dt>
         <dd>{view.viewType}</dd>
@@ -298,6 +338,13 @@ const ViewCard = ({
         <dd>{configLabel}</dd>
       </ViewDetails>
       <ActionRow>
+        <StyledButton
+          type="button"
+          $btnclr="blue"
+          onClick={() => router.push(`/view/${view.id}`)}
+        >
+          View
+        </StyledButton>
         <StyledButton type="button" onClick={onEdit} disabled={isDeleting}>
           Edit
         </StyledButton>
@@ -677,7 +724,7 @@ const ViewsManager = ({ objects }: { objects: Objects }) => {
               <ViewGrid>
                 {object.views.map((view) =>
                   editingViewId === view.id ? (
-                    <ViewBox key={view.id}>
+                    <ViewBox key={view.id} $objectColor={object.color}>
                       <ViewEditor
                         objects={objects}
                         view={view}
