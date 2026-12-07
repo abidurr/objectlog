@@ -5,8 +5,9 @@ import { theme } from "../components/theme";
 import StyledComponentsRegistry from "../lib/registry";
 
 export const metadata: Metadata = {
-  title: "ObjectLog",
-  description: "Manage anything",
+  title: "ObjectLog | Manage Anything",
+  description:
+    "Manage Anything. Create objects with custom properties and manage records.",
 };
 
 const onest = Onest({
