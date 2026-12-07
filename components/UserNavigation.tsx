@@ -12,12 +12,12 @@ const userNavLinks = [
   { href: "/", label: "Home" },
   { href: "/objects", label: "Objects" },
   { href: "/records", label: "Records" },
-  { href: "/fields", label: "Fields" },
   { href: "/views", label: "Views" },
+  { href: "/fields", label: "Fields" },
+  { href: "/documentation", label: "Documentation" },
+  { href: "/about", label: "About" },
   { href: "/organizations", label: "Organizations" },
   { href: "/users", label: "Users" },
-  { href: "/about", label: "About" },
-  { href: "/documentation", label: "Documentation" },
   { href: "/profile", label: "My Account" },
 ];
 
