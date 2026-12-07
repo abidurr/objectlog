@@ -283,14 +283,9 @@ export function KanbanView({
   return (
     <>
       {error && <p role="alert">{error}</p>}
-      {isSaving && <p role="status">Saving board arrangement...</p>}
       <BoardScroller>
         <DragDropContext onDragEnd={handleDragEnd}>
-          <Droppable
-            droppableId="columns"
-            direction="horizontal"
-            type="COLUMN"
-          >
+          <Droppable droppableId="columns" direction="horizontal" type="COLUMN">
             {(provided) => (
               <BoardColumns
                 ref={provided.innerRef}
@@ -341,7 +336,9 @@ export function KanbanView({
                                       {...recordProvided.draggableProps}
                                       {...recordProvided.dragHandleProps}
                                       $isDragging={recordSnapshot.isDragging}
-                                      style={recordProvided.draggableProps.style}
+                                      style={
+                                        recordProvided.draggableProps.style
+                                      }
                                     >
                                       <h4>{record.name}</h4>
                                       {cardFields.map((field) => (
@@ -373,6 +370,8 @@ export function KanbanView({
           </Droppable>
         </DragDropContext>
       </BoardScroller>
+
+      {isSaving && <p role="status">Saving board arrangement...</p>}
     </>
   );
 }
