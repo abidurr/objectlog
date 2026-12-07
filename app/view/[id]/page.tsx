@@ -12,6 +12,8 @@ import { Container } from "@/components/Container";
 import { CalendarView } from "@/components/views/CalendarView";
 import { ChartView } from "@/components/views/ChartView";
 import { KanbanView } from "@/components/views/KanbanView";
+import { StyledButton } from "../../../components/StyledBits";
+import { FiArrowLeft } from "react-icons/fi";
 
 const ViewHeading = styled.div`
   display: flex;
@@ -40,7 +42,9 @@ function getConfigRecord(config: unknown): Record<string, unknown> {
 function getConfiguredFieldIds(config: unknown) {
   const fieldIds = getConfigRecord(config).fieldIds;
   return Array.isArray(fieldIds)
-    ? fieldIds.filter((fieldId): fieldId is string => typeof fieldId === "string")
+    ? fieldIds.filter(
+        (fieldId): fieldId is string => typeof fieldId === "string",
+      )
     : [];
 }
 
@@ -137,7 +141,12 @@ async function ViewContent({ id }: { id: string }) {
     <>
       <UserNavigation session={session} />
       <ViewsContainer>
-        <Link href="/views">Back to views</Link>
+        <Link style={{ textDecoration: "none" }} href="/views">
+          <StyledButton>
+            <FiArrowLeft />
+            Back to Views
+          </StyledButton>
+        </Link>
         <ViewHeading>
           <div>
             <h1>{view.name || "Untitled view"}</h1>
