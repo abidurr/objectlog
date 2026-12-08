@@ -46,8 +46,8 @@ const guideSections = [
       <>
         <p>
           Views change how you look at an object&apos;s records; they do not
-          represent a new copy of the information. Choose the fields that
-          matter for the task at hand:
+          represent a new copy of the information. Choose the fields that matter
+          for the task at hand:
         </p>
         <ul>
           <li>
@@ -97,7 +97,7 @@ const tableOfContents = getTableOfContents(
 const GuideSection = styled.section`
   margin: 48px 0;
   padding-top: 24px;
-  border-top: 1px solid ${theme.PRIMARY_400};
+  /* border-top: 1px solid ${theme.PRIMARY_400}; */
 
   h2 {
     margin-bottom: 12px;
@@ -128,15 +128,16 @@ const GuideSection = styled.section`
 export default function GettingStartedGuide() {
   return (
     <GuideSection>
+      <h1>Documentation</h1>
       <h2>How ObjectLog works</h2>
       <p>
         ObjectLog gives you a flexible way to keep track of things that matter
         to you. Instead of starting with a fixed form, you make an{" "}
         <strong>object</strong> for a kind of thing, choose the{" "}
-        <strong>fields</strong> that describe it, and add a <strong>record</strong>{" "}
-        for each individual item. For example, an object for books could have
-        fields for author, reading status, and rating, with one record for each
-        book.
+        <strong>fields</strong> that describe it, and add a{" "}
+        <strong>record</strong> for each individual item. For example, an object
+        for books could have fields for author, reading status, and rating, with
+        one record for each book.
       </p>
       <nav aria-label="Guide sections">
         <ul>

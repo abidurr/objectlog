@@ -10,7 +10,7 @@ export default function Documentation() {
         <UserNavigation />
       </Suspense>
       <Container>
-        <h1>Documentation</h1>
+        {/* <h1>Documentation</h1> */}
         {/* <ol>
           <li>Make the Objects you need.</li>
           <li>Add Fields to the Object.</li>
