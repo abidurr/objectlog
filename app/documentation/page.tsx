@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Header, Container, UserNavigation } from "@/components";
+import GettingStartedGuide from "./GettingStartedGuide";
 
 export default function Documentation() {
   return (
@@ -37,6 +38,7 @@ export default function Documentation() {
             </ul>
           </li>
         </ol>
+        <GettingStartedGuide />
       </Container>
     </>
   );
