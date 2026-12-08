@@ -11,7 +11,7 @@ export default function Documentation() {
       </Suspense>
       <Container>
         <h1>Documentation</h1>
-        <ol>
+        {/* <ol>
           <li>Make the Objects you need.</li>
           <li>Add Fields to the Object.</li>
           <li>Add Records for each Object.</li>
@@ -37,7 +37,7 @@ export default function Documentation() {
               </li>
             </ul>
           </li>
-        </ol>
+        </ol> */}
         <GettingStartedGuide />
       </Container>
     </>
