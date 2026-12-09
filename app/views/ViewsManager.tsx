@@ -730,7 +730,7 @@ const ViewsManager = ({ objects }: { objects: Objects }) => {
               <ViewGrid>
                 {object.views.map((view) =>
                   editingViewId === view.id ? (
-                    <ViewBox key={view.id} $ßobjectColor={object.color}>
+                    <ViewBox key={view.id} $objectColor={object.color}>
                       <ViewEditor
                         objects={objects}
                         view={view}
