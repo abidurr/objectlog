@@ -29,7 +29,7 @@ const StyledNav = styled.nav<{ $isOpen: boolean; $isScrolled: boolean }>`
   width: fit-content;
   position: sticky;
   z-index: 3;
-  top: ${({ $isScrolled }) => ($isScrolled ? "16px" : "32px")};
+  top: ${({ $isScrolled }) => ($isScrolled ? "4px" : "32px")};
   font-size: 1em;
   border-radius: 8px;
   margin: 0px auto;
