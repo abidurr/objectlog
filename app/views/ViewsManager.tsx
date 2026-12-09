@@ -327,7 +327,7 @@ const ViewCard = ({
     >
       <ViewTitle>
         <ViewTypeIcon aria-hidden="true" />
-        <h3>{view.name || "Untitled view"}</h3>
+        <>{view?.name || "Untitled view"}</>
       </ViewTitle>
       <ViewDetails>
         <dt>Type</dt>
