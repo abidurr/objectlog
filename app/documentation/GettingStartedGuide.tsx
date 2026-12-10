@@ -140,7 +140,7 @@ export default function GettingStartedGuide() {
         one record for each book.
       </p>
       <nav aria-label="Guide sections">
-        <ul>
+        <ul style={{ display: "flex", flexDirection: "column" }}>
           {tableOfContents.map((item) => (
             <li key={item.url}>
               <Link href={item.url}>{item.title}</Link>
