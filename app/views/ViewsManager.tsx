@@ -89,25 +89,49 @@ const ViewLink = styled(Link)`
   }
 `;
 
-const ViewTitle = styled.h3`
+const ViewTitle = styled.div`
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
+  font-size: 20px;
+  margin-bottom: 16px;
+
+  h3 {
+    font-size: 32px;
+    margin: 18px 0;
+  }
+`;
+
+const ViewTypeIconBox = styled.span`
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(0, 0, 0, 0.1);
+  border-radius: 50%;
 
   svg {
-    flex: none;
+    width: 28px;
+    height: 28px;
     color: inherit;
   }
 `;
 
 const ViewDetails = styled.dl`
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: minmax(80px, max-content) minmax(0, 1fr);
   gap: 8px 12px;
   margin: 16px 0;
 
   dt {
-    font-weight: 650;
+    min-width: 80px;
+    font-family: monospace;
+    font-size: 16px;
+    font-weight: normal;
+    opacity: 0.4;
   }
 
   dd {
@@ -326,8 +350,10 @@ const ViewCard = ({
       onClick={() => router.push(`/view/${view.id}`)}
     >
       <ViewTitle>
-        <ViewTypeIcon aria-hidden="true" />
-        <>{view?.name || "Untitled view"}</>
+        <ViewTypeIconBox>
+          <ViewTypeIcon aria-hidden="true" />
+        </ViewTypeIconBox>
+        <h3>{view?.name || "Untitled view"}</h3>
       </ViewTitle>
       <ViewDetails>
         <dt>Type</dt>
